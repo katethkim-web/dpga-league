@@ -163,6 +163,26 @@ body{margin:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-a
 .exchip.none.on{border-color:var(--turf);color:var(--turf);text-decoration:none}
 .exchip:disabled{opacity:.6;cursor:default}
 .btn:disabled{opacity:.5;cursor:default}
+.bracket{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:720px){.bracket{grid-template-columns:1fr}}
+.bstage{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.bstage.fin{border-color:var(--k)}
+.bstage h3{margin:0;font-size:15px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}
+.bstage h3 small{font-weight:400;color:var(--muted);font-size:12px}
+.bseed{margin:0;font-size:14px;line-height:1.6}
+.bseed i{color:var(--muted);font-style:normal;border:1px dashed var(--line);border-radius:6px;padding:0 6px}
+.bseed .x,.bm .x{color:var(--muted);margin:0 5px;font-size:12px}
+.bnote{margin:0;color:var(--muted);font-size:12.5px}
+.bm{display:flex;flex-wrap:wrap;align-items:center;gap:2px 0;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;font-size:13.5px;color:inherit;cursor:pointer;width:100%}
+.bm .bd{color:var(--muted);font-size:12px;margin-right:8px;font-variant-numeric:tabular-nums}
+.bm .wn{font-weight:700}.bm .ls{color:var(--muted)}
+.bm .pill{margin-left:auto}
+.choice.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.members.m3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.teamedit.t3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.teamedit.t3 .btn{grid-column:1/-1}
+.fold{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;width:100%;background:none;border:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.fold .chev{margin-left:auto;font-size:13px;color:var(--turf);font-weight:700}
 .pinl{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted)}
 .pinl input{font:inherit;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);width:100%;letter-spacing:.2em}
 </style>

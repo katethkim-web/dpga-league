@@ -4,8 +4,8 @@ var TEAMS = {
   D:[{name:'팀시온',members:['이병주','신대섭','최시온']},{name:'팀지수',members:['김진혁','서인원','신지수']},{name:'팀경일',members:['이후탁','현강환','김경일']},{name:'팀문석',members:['오지훈','정동헌','최문석']},{name:'팀태형',members:['한상욱','김선민','김태형']}],
   P:[{name:'팀가영',members:['이명운','안경주','김가영']},{name:'팀대훈',members:['문성록','염준호','이대훈']},{name:'팀선우',members:['김소연','이석주','이선우']},{name:'팀근규',members:['송이정','강승두','박근규']},{name:'팀재호',members:['윤동철','박  민','김재호']}]
 };
-var LG = {D:'D리그',P:'P리그',WC:'와카전',SF:'4강전',F:'결승전'};
-var TAG = {D:'D',P:'P',WC:'와카',SF:'4강',F:'결승'};
+var LG = {D:'D리그',P:'P리그',WC:'와카전',SF:'4강전',R:'패자부활전',F:'결승전'};
+var TAG = {D:'D',P:'P',WC:'와카',SF:'4강',R:'부활',F:'결승'};
 var TBD = '미정';
 var COURSES = ['스릭슨브레이브(스릭슨/젝시오)','포도cc(포도/자두)','스카이뷰cc','장수cc','하이원cc','세종에머슨cc(레이크/밸리)','소피아그린(세종/여강)','골프존카운티 안성H'];
 var WHEEL_LABEL = ['스릭슨브레이브','포도cc','스카이뷰cc','장수cc','하이원cc','세종에머슨cc','소피아그린','안성H'];
@@ -19,7 +19,12 @@ function exList(t){return Array.isArray(ex[t])?ex[t]:[];}
 function restRot(){var l=lastSpin(),pl=pool(),seg=360/pl.length,k=l?pl.indexOf(COURSES.indexOf(l.course)):-1;return k<0?-seg/2:-(k*seg+seg/2);}
 var wheelRot = restRot(), spinning = false;
 function saveSpin(v){try{localStorage.setItem('dpga-spin',JSON.stringify(v));}catch(_){}}
-function isPO(lg){return lg==='WC'||lg==='SF'||lg==='F';}
+function isPO(lg){return lg==='WC'||lg==='SF'||lg==='R'||lg==='F';}
+function is3(lg){return lg==='R'||lg==='F';} /* 패자부활전·결승: three teams, 1st place only */
+function slots(m){return is3(m.lg)?['a','b','c']:['a','b'];}
+function teamsOf(m){return slots(m).map(function(k){return m[k]||TBD;});}
+function hasTbd(m){return teamsOf(m).indexOf(TBD)>=0;}
+function winWord(m){return m.lg==='F'?'우승':m.lg==='R'?'1등':'승';}
 function kls(lg){return isPO(lg)?'K':lg;}
 function teamInfo(n){var all=TEAMS.D.concat(TEAMS.P);return all.filter(function(t){return t.name===n;})[0];}
 function teamOpts(lg,sel){
@@ -38,7 +43,37 @@ function sorted(){return S.matches.slice().sort(function(x,y){return (x.date+x.t
 function wd(ds){var d=new Date(ds+'T00:00:00');return '일월화수목금토'[d.getDay()];}
 function mmdd(ds){return ds.slice(5,7)+'-'+ds.slice(8,10);}
 function korTime(t){var h=+t.slice(0,2),m=+t.slice(3,5);return h+'시'+(m?m+'분':'');}
-function winner(m){return m.r==='A'?m.a:m.r==='B'?m.b:null;}
+function winner(m){return m.r==='A'?m.a:m.r==='B'?m.b:m.r==='C'?m.c:null;}
+/* ---- bracket: fill '미정' slots from earlier results (WC from league 3rd places; 부활전 = 4강 패자+와카 승자; 결승 = 4강 승자+부활전 1등) ---- */
+function byStage(lg){return S.matches.filter(function(m){return m.lg===lg;}).sort(function(x,y){return (x.date+x.time).localeCompare(y.date+y.time);});}
+function leagueLeft(lg){return S.matches.filter(function(m){return m.lg===lg&&!m.r;}).length;}
+function seeds(){
+  var d=standings('D'),p=standings('P');
+  return {D:d.slice(0,3).map(function(r){return r.name;}),P:p.slice(0,3).map(function(r){return r.name;}),final:leagueLeft('D')===0&&leagueLeft('P')===0};
+}
+function decided(lg){return byStage(lg).filter(function(m){return m.r&&m.r!=='D'&&!hasTbd(m);});}
+function losersOf(m){var w=winner(m);return teamsOf(m).filter(function(t){return t!==w;});}
+function fillSlots(m,cands){
+  var used=teamsOf(m).filter(function(t){return t!==TBD;});
+  cands=cands.filter(function(t){return t&&used.indexOf(t)<0;});
+  slots(m).forEach(function(k){if((m[k]||TBD)===TBD&&cands.length){m[k]=cands.shift();m.auto=m.auto||{};m.auto[k]=1;}});
+}
+function bracketPeople(){
+  var sd=seeds(),sf=decided('SF'),wc=decided('WC'),rr=decided('R');
+  return {
+    wc: sd.final?[sd.D[2],sd.P[2]]:[],
+    r: sf.reduce(function(a,m){return a.concat(losersOf(m));},[]).concat(wc.map(winner)),
+    f: sf.map(winner).concat(rr.map(winner))
+  };
+}
+function setMatches(raw){
+  S.raw=raw;
+  S.matches=raw.map(function(m){var v=Object.assign({},m);if(is3(v.lg)&&!v.c)v.c=TBD;return v;});
+  var bp=bracketPeople(); byStage('WC').forEach(function(m){fillSlots(m,bp.wc.slice());});
+  bp=bracketPeople(); byStage('R').forEach(function(m){fillSlots(m,bp.r.slice());});
+  bp=bracketPeople(); byStage('F').forEach(function(m){fillSlots(m,bp.f.slice());});
+}
+var listOpen=(function(){try{return localStorage.getItem('dpga-list')!=='closed';}catch(_){return true;}})();
 function byId(id){return S.matches.filter(function(x){return x.id===id;})[0];}
 
 /* PIN: kept only in this browser for convenience */
@@ -60,30 +95,16 @@ function standings(lg){
   return rows;
 }
 
-function noticeText(){
-  var out=[];
-  ['D','P'].forEach(function(lg){
-    out.push('-'+(lg==='D'?'디':'피')+'리그(순위.팀명/팀원/승/무/패-승점)-');
-    standings(lg).forEach(function(r){out.push(r.rank+'.'+r.name+'   '+r.members.join('   ')+' ('+r.w+'/'+r.d+'/'+r.l+'-'+r.pt+'점)');});
-    out.push('');
-  });
-  out.push('*경기일정&결과 (리그/팀1vs팀2/일자/시간/결과)');
-  sorted().forEach(function(m){
-    var res=m.r==='D'?'(무승부)':m.r?'('+winner(m)+' 승)':'';
-    out.push('-'+LG[m.lg]+'/'+m.a+'vs'+m.b+'/'+mmdd(m.date)+'/'+korTime(m.time)+res);
-  });
-  return out.join('\n');
-}
 
 function vsHtml(m){
   var w=winner(m);
   function nm(n){var c=!m.r||m.r==='D'?'':(n===w?'wn':'ls');return '<span class="'+c+'">'+esc(n)+'</span>';}
-  return nm(m.a)+'<span class="x">vs</span>'+nm(m.b);
+  return teamsOf(m).map(nm).join('<span class="x">vs</span>');
 }
 function resultPill(m){
   if(m.r==='D')return '<span class="pill draw">무승부</span>';
-  if(m.r)return '<span class="pill done">'+esc(short(winner(m)))+' 승</span>';
-  if(m.a===TBD||m.b===TBD)return '<span class="pill wait">팀 미정</span>';
+  if(m.r)return '<span class="pill done">'+esc(short(winner(m)))+' '+winWord(m)+'</span>';
+  if(hasTbd(m))return '<span class="pill wait">팀 미정</span>';
   return '<span class="pill go">결과 입력</span>';
 }
 function monthsAvail(){
@@ -107,9 +128,9 @@ function calendarHtml(){
       var w=winner(m),inner;
       var N=function(n,c){return '<span class="nm'+(c?' '+c:'')+'">'+esc(short(n))+'</span>';};
       if(m.r==='D')inner=N(m.a)+'·<wbr>'+N(m.b)+' <span class="dw nm">무</span>';
-      else if(m.r)inner='<span class="wn nm">'+esc(short(w))+' 승</span> '+N(w===m.a?m.b:m.a,'ls');
-      else inner=N(m.a)+'·<wbr>'+N(m.b);
-      h+='<button class="chip '+kls(m.lg)+'" data-id="'+esc(m.id)+'" aria-label="'+esc(LG[m.lg]+' '+m.a+' 대 '+m.b)+'"><span class="t">'+TAG[m.lg]+' '+m.time+'</span>'+inner+'</button>';
+      else if(m.r)inner='<span class="wn nm">'+esc(short(w))+' '+winWord(m)+'</span> '+losersOf(m).map(function(t){return N(t,'ls');}).join('·<wbr>');
+      else inner=teamsOf(m).map(function(t){return N(t);}).join('·<wbr>');
+      h+='<button class="chip '+kls(m.lg)+'" data-id="'+esc(m.id)+'" aria-label="'+esc(LG[m.lg]+' '+teamsOf(m).join(' 대 '))+'"><span class="t">'+TAG[m.lg]+' '+m.time+'</span>'+inner+'</button>';
     });
     h+='</div>';
   }
@@ -136,9 +157,10 @@ function listHtml(){
 }
 
 function addHtml(){
-  return '<section><div class="sec-h"><h2>경기 추가</h2><span class="sub">리그 경기와 와카전·4강전·결승전을 넣을 수 있어요. 대진이 아직 안 정해졌으면 팀을 미정으로 두세요</span></div>'+
-  '<form class="add" id="addf"><label>리그<select id="add-lg"><option value="D">D리그</option><option value="P">P리그</option><option value="WC">와카전</option><option value="SF">4강전</option><option value="F">결승전</option></select></label><label>날짜<input id="add-date" type="date" value="2026-12-01" required></label>'+
+  return '<section><div class="sec-h"><h2>경기 추가</h2><span class="sub">리그 경기와 결선(와카·4강·부활전·결승)을 넣을 수 있어요. 결선 팀은 미정으로 두면 결과에 따라 자동으로 채워져요</span></div>'+
+  '<form class="add" id="addf"><label>리그<select id="add-lg"><option value="D">D리그</option><option value="P">P리그</option><option value="WC">와카전</option><option value="SF">4강전</option><option value="R">패자부활전(3팀)</option><option value="F">결승전(3팀)</option></select></label><label>날짜<input id="add-date" type="date" value="2026-12-01" required></label>'+
   '<label>팀1<select id="add-a">'+teamOpts('D')+'</select></label><label>팀2<select id="add-b">'+teamOpts('D')+'</select></label>'+
+  '<label class="full" id="add-cl" hidden>팀3<select id="add-c">'+teamOpts('R')+'</select></label>'+
   '<label class="full">시간<input id="add-time" type="time" value="20:00" step="1800" required></label>'+
   '<button class="btn main full" type="submit">경기 추가</button></form></section>';
 }
@@ -228,6 +250,29 @@ function doSpin(){
   setTimeout(done,4300);
 }
 
+function bracketHtml(){
+  var sd=seeds(),bp=bracketPeople(),left=leagueLeft('D')+leagueLeft('P');
+  function nm(t,ph){return t?'<b>'+esc(t)+'</b>':'<i>'+esc(ph)+'</i>';}
+  function stageMatches(lg){
+    var ms=byStage(lg);
+    if(!ms.length)return '<p class="bnote">경기 미등록</p>';
+    return ms.map(function(m){
+      var w=winner(m);
+      return '<button class="bm" data-id="'+esc(m.id)+'"><span class="bd">'+(+m.date.slice(5,7))+'/'+(+m.date.slice(8,10))+' '+m.time+'</span>'+
+        teamsOf(m).map(function(t){return '<span class="'+(w?(t===w?'wn':'ls'):'')+'">'+esc(t)+'</span>';}).join('<span class="x">vs</span>')+
+        (w?'<span class="pill done">'+esc(short(w))+' '+winWord(m)+'</span>':'')+'</button>';
+    }).join('');
+  }
+  function list(arr,phs){return phs.map(function(ph,i){return nm(arr[i],ph);}).join('<span class="x">·</span>');}
+  var seedNote=sd.final?'리그 종료 · 확정':'현재 순위 기준 · 리그 '+left+'경기 남음';
+  return '<section><div class="sec-h"><h2>결선 대진표</h2><span class="sub">'+esc(seedNote)+'</span></div><div class="bracket">'+
+    '<div class="bstage"><h3>4강전 <small>각 리그 1·2위 · 승자는 결승 직행</small></h3><p class="bseed">'+list([sd.D[0],sd.D[1],sd.P[0],sd.P[1]],['D1위','D2위','P1위','P2위'])+'</p>'+stageMatches('SF')+'</div>'+
+    '<div class="bstage"><h3>와일드카드전 <small>각 리그 3위 · 승자는 패자부활전</small></h3><p class="bseed">'+list([sd.D[2],sd.P[2]],['D3위','P3위'])+'</p>'+stageMatches('WC')+'</div>'+
+    '<div class="bstage"><h3>패자부활전 <small>3팀 · 1등은 결승 진출</small></h3><p class="bseed">'+list(bp.r,['4강 패자','4강 패자','와카 승자'])+'</p>'+stageMatches('R')+'</div>'+
+    '<div class="bstage fin"><h3>결승전 <small>3팀</small></h3><p class="bseed">'+list(bp.f,['4강 승자','4강 승자','부활전 1등'])+'</p>'+stageMatches('F')+'</div>'+
+  '</div></section>';
+}
+
 function render(){
   var y=window.scrollY;
   var done=S.matches.filter(function(m){return m.r;}).length;
@@ -236,12 +281,12 @@ function render(){
    '<span class="mode">경기를 누르고 승·무·패를 고르면 바로 저장돼요 (입력 PIN 필요)</span>'+
    (loadErr?'<p class="err">'+esc(loadErr)+'</p>':'')+'</div>'+
    '<section><div class="sec-h"><h2>순위표</h2><span class="sub">입력된 결과로 자동 계산</span></div><div class="tables">'+tableHtml('D')+tableHtml('P')+'</div></section>'+
-   '<section><div class="sec-h"><h2>경기 달력</h2><div class="legend"><span><i style="background:var(--d)"></i>D리그</span><span><i style="background:var(--p)"></i>P리그</span><span><i style="background:var(--k)"></i>와카·4강·결승</span><span><i style="background:var(--today)"></i>오늘</span></div></div>'+calendarHtml()+'</section>'+
-   '<section><div class="sec-h"><h2>경기 일정·결과</h2><span class="sub">'+done+' / '+S.matches.length+'경기 종료</span></div><div class="list">'+listHtml()+'</div></section>'+
+   bracketHtml()+
+   '<section><div class="sec-h"><h2>경기 달력</h2><div class="legend"><span><i style="background:var(--d)"></i>D리그</span><span><i style="background:var(--p)"></i>P리그</span><span><i style="background:var(--k)"></i>결선</span><span><i style="background:var(--today)"></i>오늘</span></div></div>'+calendarHtml()+'</section>'+
+   '<section><button class="fold" id="fold-list" aria-expanded="'+listOpen+'" aria-controls="matchlist"><h2>경기 일정·결과</h2><span class="sub">'+done+' / '+S.matches.length+'경기 종료</span><span class="chev" aria-hidden="true">'+(listOpen?'접기 ▲':'펼치기 ▼')+'</span></button><div class="list" id="matchlist"'+(listOpen?'':' hidden')+'>'+listHtml()+'</div></section>'+
    addHtml()+
    (getPin()?'<p class="sub" style="text-align:center">이 기기에 입력 PIN이 저장돼 있어요 · <button class="linkb" id="forget">PIN 지우기</button></p>':'')+
   rouletteHtml()+
-   '<section><div class="sec-h"><h2>공지용 텍스트</h2></div><div class="notice"><p class="sub" style="margin:0">단체방에 그대로 붙여넣을 수 있는 형식입니다. 결과를 입력하면 순위와 결과가 자동으로 바뀝니다.</p><button class="btn main" id="copy">공지 텍스트 복사</button><textarea id="ntext" readonly aria-label="공지 텍스트">'+esc(noticeText())+'</textarea></div></section>'+
   '</div>';
   window.scrollTo(0,y);
   drawWheel();
@@ -252,15 +297,17 @@ function sheet(id){
   openId=id; armDel=false;
   var m=byId(id), old=document.querySelector('.scrim'); if(old)old.remove();
   if(!m){openId=null;return;}
-  var ta=teamInfo(m.a),tb=teamInfo(m.b),tbd=(m.a===TBD||m.b===TBD);
+  var tl=teamsOf(m),tbd=hasTbd(m),three=is3(m.lg);
   var d=new Date(m.date+'T00:00:00');
   var h='<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="경기 결과">'+
     '<div class="meta"><span class="tag '+kls(m.lg)+'">'+LG[m.lg]+'</span>'+(d.getMonth()+1)+'월 '+d.getDate()+'일 ('+wd(m.date)+') '+korTime(m.time)+'</div>'+
-    '<div class="big">'+esc(m.a)+'<span class="x">vs</span>'+esc(m.b)+'</div>'+
-    '<div class="members"><div>'+esc(ta?ta.members.join(', '):'')+'</div><div style="text-align:right">'+esc(tb?tb.members.join(', '):'')+'</div></div>'+
+    '<div class="big">'+tl.map(esc).join('<span class="x">vs</span>')+'</div>'+
+    '<div class="members'+(three?' m3':'')+'">'+tl.map(function(t){var i=teamInfo(t);return '<div>'+esc(i?i.members.join(', '):'')+'</div>';}).join('')+'</div>'+
+    (m.auto?'<p class="sub" style="margin:0">미정이던 팀을 결선 결과에 따라 자동으로 채웠어요. 결과를 저장하면 이 대진도 함께 저장돼요.</p>':'')+
     (tbd?'<p class="sub" style="margin:0">대진이 정해지면 아래에서 팀을 고르고 팀 저장을 누르세요. 그다음 결과를 입력할 수 있어요.</p>':
-    '<div class="choice"><button data-r="A" class="'+(m.r==='A'?'on':'')+'">'+esc(m.a)+'<small>승</small></button><button data-r="D" class="mid '+(m.r==='D'?'on':'')+'">무<small>무승부</small></button><button data-r="B" class="'+(m.r==='B'?'on':'')+'">'+esc(m.b)+'<small>승</small></button></div>')+
-    (isPO(m.lg)?'<div class="teamedit"><select id="ed-a" aria-label="팀1">'+teamOpts(m.lg,m.a)+'</select><select id="ed-b" aria-label="팀2">'+teamOpts(m.lg,m.b)+'</select><button class="btn ghost" id="saveteams">팀 저장</button></div>':'')+
+    (three?'<div class="choice c3">'+['A','B','C'].map(function(k,i){return '<button data-r="'+k+'" class="'+(m.r===k?'on':'')+'">'+esc(tl[i])+'<small>'+winWord(m)+'</small></button>';}).join('')+'</div>':
+    '<div class="choice"><button data-r="A" class="'+(m.r==='A'?'on':'')+'">'+esc(m.a)+'<small>승</small></button><button data-r="D" class="mid '+(m.r==='D'?'on':'')+'">무<small>무승부</small></button><button data-r="B" class="'+(m.r==='B'?'on':'')+'">'+esc(m.b)+'<small>승</small></button></div>'))+
+    (isPO(m.lg)?'<div class="teamedit'+(three?' t3':'')+'">'+slots(m).map(function(k,i){return '<select id="ed-'+k+'" aria-label="팀'+(i+1)+'">'+teamOpts(m.lg,m[k])+'</select>';}).join('')+'<button class="btn ghost" id="saveteams">팀 저장</button></div>':'')+
     (getPin()?'':'<label class="pinl">입력 PIN<input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="숫자 4자리"></label>')+
     '<div class="btns"><button class="btn ghost" data-close style="flex:1">닫기</button>'+(m.r?'<button class="btn danger" data-r="">결과 지우기</button>':'')+'<button class="btn danger" id="delm">경기 삭제</button></div>'+
     '</div></div>';
@@ -274,7 +321,7 @@ function toast(msg){if(tEl)tEl.remove();tEl=document.createElement('div');tEl.cl
 
 function load(){
   return fetch('/api/state',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error();return r.json();})
-  .then(function(j){S.matches=j.matches||[];loaded=true;loadErr='';if(!busy&&!spinning)render();})
+  .then(function(j){setMatches(j.matches||[]);loaded=true;loadErr='';if(!busy&&!spinning)render();})
   .catch(function(){loadErr='결과를 불러오지 못했어요. 잠시 후 새로고침해 주세요.';render();});
 }
 
@@ -292,7 +339,7 @@ function send(body,okMsg){
   .then(function(r){return r.json().catch(function(){return {};}).then(function(j){return {s:r.status,j:j};});})
   .then(function(x){
     busy=false;
-    if(x.s===200){setPin(body.pin);S.matches=x.j.matches||S.matches;closeSheet();render();toast(okMsg);return true;}
+    if(x.s===200){setPin(body.pin);if(x.j.matches)setMatches(x.j.matches);closeSheet();render();toast(okMsg);return true;}
     if(x.s===401){setPin('');toast('PIN이 맞지 않아요. 다시 입력해 주세요');if(openId)sheet(openId);return false;}
     if(x.s===429){toast('PIN을 여러 번 틀려서 10분 동안 입력이 잠겼어요');return false;}
     toast(x.j.error||'저장하지 못했어요. 잠시 후 다시 눌러 주세요');return false;
@@ -302,46 +349,49 @@ function send(body,okMsg){
 document.addEventListener('click',function(e){
   var t=e.target;
   var nav=t.closest('[data-nav]'); if(nav){var ms=monthsAvail();month=ms[Math.max(0,Math.min(ms.length-1,ms.indexOf(month)+(+nav.dataset.nav)))];render();return;}
-  var row=t.closest('.chip,.row'); if(row){sheet(row.dataset.id);return;}
+  var row=t.closest('.chip,.row,.bm'); if(row){sheet(row.dataset.id);return;}
   if(t.id==='scrim'||t.closest('[data-close]')){closeSheet();return;}
+  if(t.closest('#fold-list')){listOpen=!listOpen;try{localStorage.setItem('dpga-list',listOpen?'open':'closed');}catch(_){}render();return;}
   if(t.id==='forget'){setPin('');render();toast('이 기기의 PIN을 지웠어요');return;}
   var rb=t.closest('[data-r]');
   if(rb&&openId){
     var m=byId(openId),v=rb.dataset.r||null,pin=pinFromSheet(); if(!pin)return;
-    var msg=v===null?'결과를 지웠어요':v==='D'?'무승부로 저장했어요':(v==='A'?m.a:m.b)+' 승으로 저장했어요';
-    send({pin:pin,op:'result',id:m.id,r:v},msg);return;
+    var who={A:m.a,B:m.b,C:m.c}[v];
+    var msg=v===null?'결과를 지웠어요':v==='D'?'무승부로 저장했어요':who+' '+winWord(m)+'으로 저장했어요';
+    var body={pin:pin,op:'result',id:m.id,r:v};
+    if(m.auto){body.a=m.a;body.b=m.b;if(is3(m.lg))body.c=m.c;}
+    send(body,msg);return;
   }
   if(t.id==='spin'){doSpin();return;}
   var xc=t.closest('[data-ex]'); if(xc){toggleEx(+xc.dataset.ex,xc.dataset.i);return;}
   if(t.id==='exreset'){if(spinning)return;ex=[null,null];wheelRot=restRot();refreshRoulette();return;}
   if(t.id==='saveteams'&&openId){
-    var ea=document.getElementById('ed-a').value,eb=document.getElementById('ed-b').value,pin3=pinFromSheet(); if(!pin3)return;
-    if(ea===eb&&ea!==TBD){toast('서로 다른 두 팀을 골라 주세요');return;}
-    send({pin:pin3,op:'teams',id:openId,a:ea,b:eb},'대진을 저장했어요');return;
+    var em=byId(openId),vals=slots(em).map(function(k){return document.getElementById('ed-'+k).value;}),pin3=pinFromSheet(); if(!pin3)return;
+    var nn=vals.filter(function(t){return t!==TBD;});
+    if(nn.some(function(t,i){return nn.indexOf(t)!==i;})){toast('서로 다른 팀을 골라 주세요');return;}
+    send({pin:pin3,op:'teams',id:openId,a:vals[0],b:vals[1],c:vals[2]||null},'대진을 저장했어요');return;
   }
   if(t.id==='delm'&&openId){
     var pin2=pinFromSheet(); if(!pin2)return;
     if(!armDel){armDel=true;t.textContent='한 번 더 누르면 삭제';return;}
     send({pin:pin2,op:'delete',id:openId},'경기를 삭제했어요');return;
   }
-  if(t.id==='copy'){
-    var txt=noticeText(),ta=document.getElementById('ntext');
-    var fallback=function(){ta.focus();ta.select();toast('텍스트를 선택했어요 · 복사해서 붙여넣으세요');};
-    try{navigator.clipboard.writeText(txt).then(function(){toast('복사했어요 · 단체방에 붙여넣으세요');},fallback);}catch(_){fallback();}
-  }
 });
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeSheet();});
 document.addEventListener('change',function(e){
   if(e.target.id==='add-lg'){
     var o=teamOpts(e.target.value);
-    document.getElementById('add-a').innerHTML=o;document.getElementById('add-b').innerHTML=o;
+    document.getElementById('add-a').innerHTML=o;document.getElementById('add-b').innerHTML=o;document.getElementById('add-c').innerHTML=teamOpts('R');
+    document.getElementById('add-cl').hidden=!is3(e.target.value);
   }
 });
 document.addEventListener('submit',function(e){
   if(e.target.id!=='addf')return; e.preventDefault();
   var lg=document.getElementById('add-lg').value,a=document.getElementById('add-a').value,b=document.getElementById('add-b').value,
       ds=document.getElementById('add-date').value,tm=document.getElementById('add-time').value;
-  if(a===b&&a!==TBD){toast('서로 다른 두 팀을 골라 주세요');return;}
+  var c=is3(lg)?document.getElementById('add-c').value:null;
+  var named=[a,b].concat(c?[c]:[]).filter(function(t){return t!==TBD;});
+  if(named.some(function(t,i){return named.indexOf(t)!==i;})){toast('서로 다른 팀을 골라 주세요');return;}
   if(!ds||!tm){toast('날짜와 시간을 넣어 주세요');return;}
   var pin=getPin();
   if(!pin){
@@ -349,7 +399,7 @@ document.addEventListener('submit',function(e){
     if(!box){e.target.insertAdjacentHTML('beforeend','<label class="full pinl" id="add-pinl">입력 PIN<input id="add-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="숫자 4자리"></label>');document.getElementById('add-pin').focus();toast('입력 PIN을 넣고 다시 눌러 주세요');return;}
     pin=box.value.trim(); if(!/^\d{4,8}$/.test(pin)){toast('입력 PIN(숫자 4자리)을 넣어 주세요');box.focus();return;}
   }
-  send({pin:pin,op:'add',lg:lg,a:a,b:b,date:ds,time:tm},'경기를 추가했어요').then(function(ok){if(ok)month=ds.slice(0,7),render();});
+  send({pin:pin,op:'add',lg:lg,a:a,b:b,c:c,date:ds,time:tm},'경기를 추가했어요').then(function(ok){if(ok)month=ds.slice(0,7),render();});
 });
 
 var t0=todayStr().slice(0,7); month=monthsAvail().indexOf(t0)>=0?t0:'2026-11';

@@ -5,16 +5,21 @@ const TEAMS = {
   D: ['팀시온', '팀지수', '팀경일', '팀문석', '팀태형'],
   P: ['팀가영', '팀대훈', '팀선우', '팀근규', '팀재호'],
 };
-const PO = ['WC', 'SF', 'F'];
+const PO = ['WC', 'SF', 'R', 'F'];
+const THREE = ['R', 'F']; // 패자부활전·결승: three teams, only the 1st place is recorded
 const TBD = '미정';
 const ALL = [...TEAMS.D, ...TEAMS.P];
 // League matches: two different teams of that league. Playoffs: any team or '미정' (to be decided).
-function validTeams(lg, a, b) {
-  if (TEAMS[lg]) return TEAMS[lg].includes(a) && TEAMS[lg].includes(b) && a !== b;
+function validTeams(lg, a, b, c) {
+  if (TEAMS[lg]) return TEAMS[lg].includes(a) && TEAMS[lg].includes(b) && a !== b && (c === undefined || c === null);
   if (!PO.includes(lg)) return false;
+  const list = THREE.includes(lg) ? [a, b, c] : [a, b];
+  if (!THREE.includes(lg) && !(c === undefined || c === null)) return false;
   const ok = (t) => t === TBD || ALL.includes(t);
-  return ok(a) && ok(b) && (a !== b || a === TBD);
+  const named = list.filter((t) => t !== TBD);
+  return list.every(ok) && new Set(named).size === named.length;
 }
+const hasTbd = (m) => m.a === TBD || m.b === TBD || (THREE.includes(m.lg) && (!m.c || m.c === TBD));
 const MAX_FAILS = 5;
 const LOCK_MS = 10 * 60 * 1000;
 
@@ -50,26 +55,36 @@ module.exports = async (req, res) => {
     const now = new Date().toISOString();
     if (body.op === 'result') {
       const r = body.r === null ? null : body.r;
-      if (![null, 'A', 'B', 'D'].includes(r)) return res.status(400).json({ error: '잘못된 결과 값' });
       const [before] = await sb(`league_matches?id=eq.${encodeURIComponent(body.id)}&select=*`);
       if (!before) return res.status(404).json({ error: '없는 경기예요. 새로고침해 주세요' });
-      if (r && (before.a === TBD || before.b === TBD)) return res.status(400).json({ error: '팀이 정해진 뒤에 결과를 입력해 주세요' });
-      const [after] = await sb(`league_matches?id=eq.${encodeURIComponent(body.id)}`, { method: 'PATCH', prefer: 'return=representation', body: { r, updated_at: now } });
+      const three = THREE.includes(before.lg);
+      if (![null, ...(three ? ['A', 'B', 'C'] : ['A', 'B', 'D'])].includes(r)) return res.status(400).json({ error: '잘못된 결과 값' });
+      // The page may send teams it filled in automatically from earlier results (bracket); save them with the result.
+      const patch = { r, updated_at: now };
+      if (body.a !== undefined) {
+        const c = three ? body.c : null;
+        if (!validTeams(before.lg, body.a, body.b, c)) return res.status(400).json({ error: '팀을 다시 골라 주세요' });
+        Object.assign(patch, { a: body.a, b: body.b, c });
+      }
+      if (r && hasTbd({ ...before, ...patch })) return res.status(400).json({ error: '팀이 정해진 뒤에 결과를 입력해 주세요' });
+      const [after] = await sb(`league_matches?id=eq.${encodeURIComponent(body.id)}`, { method: 'PATCH', prefer: 'return=representation', body: patch });
       await sb('league_log', { method: 'POST', body: { match_id: before.id, action: 'result', before, after } });
     } else if (body.op === 'add') {
       const { lg, a, b, date, time } = body;
-      if (!validTeams(lg, a, b)) return res.status(400).json({ error: '리그와 팀을 다시 골라 주세요' });
+      const c = THREE.includes(lg) ? (body.c || TBD) : null;
+      if (!validTeams(lg, a, b, c)) return res.status(400).json({ error: '리그와 팀을 다시 골라 주세요' });
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !/^[0-2]\d:[0-5]\d$/.test(time || '')) return res.status(400).json({ error: '날짜와 시간을 확인해 주세요' });
       const id = 'm' + Date.now().toString(36);
-      const [after] = await sb('league_matches', { method: 'POST', prefer: 'return=representation', body: { id, lg, a, b, date, time, r: null } });
+      const [after] = await sb('league_matches', { method: 'POST', prefer: 'return=representation', body: { id, lg, a, b, c, date, time, r: null } });
       await sb('league_log', { method: 'POST', body: { match_id: id, action: 'add', after } });
     } else if (body.op === 'teams') {
       const [before] = await sb(`league_matches?id=eq.${encodeURIComponent(body.id)}&select=*`);
       if (!before) return res.status(404).json({ error: '없는 경기예요. 새로고침해 주세요' });
       if (!PO.includes(before.lg)) return res.status(400).json({ error: '리그 경기는 팀을 바꿀 수 없어요' });
-      if (!validTeams(before.lg, body.a, body.b)) return res.status(400).json({ error: '팀을 다시 골라 주세요' });
-      const r = before.a === body.a && before.b === body.b ? before.r : null;
-      const [after] = await sb(`league_matches?id=eq.${encodeURIComponent(body.id)}`, { method: 'PATCH', prefer: 'return=representation', body: { a: body.a, b: body.b, r, updated_at: now } });
+      const c = THREE.includes(before.lg) ? (body.c || TBD) : null;
+      if (!validTeams(before.lg, body.a, body.b, c)) return res.status(400).json({ error: '팀을 다시 골라 주세요' });
+      const r = before.a === body.a && before.b === body.b && (before.c || null) === c ? before.r : null;
+      const [after] = await sb(`league_matches?id=eq.${encodeURIComponent(body.id)}`, { method: 'PATCH', prefer: 'return=representation', body: { a: body.a, b: body.b, c, r, updated_at: now } });
       await sb('league_log', { method: 'POST', body: { match_id: before.id, action: 'teams', before, after } });
     } else if (body.op === 'delete') {
       const [before] = await sb(`league_matches?id=eq.${encodeURIComponent(body.id)}`, { method: 'DELETE', prefer: 'return=representation' });
