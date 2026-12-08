@@ -73,7 +73,15 @@ function setMatches(raw){
   bp=bracketPeople(); byStage('R').forEach(function(m){fillSlots(m,bp.r.slice());});
   bp=bracketPeople(); byStage('F').forEach(function(m){fillSlots(m,bp.f.slice());});
 }
-var listOpen=(function(){try{return localStorage.getItem('dpga-list')!=='closed';}catch(_){return true;}})();
+/* 예선(리그전) and 결선 lists fold separately; each viewer's choice is remembered on their device */
+var FOLDS={q:{title:'예선 일정·결과',pick:function(m){return !isPO(m.lg);}},f:{title:'결선 일정·결과',pick:function(m){return isPO(m.lg);}}};
+var foldOpen={};
+Object.keys(FOLDS).forEach(function(k){try{foldOpen[k]=localStorage.getItem('dpga-fold-'+k)!=='closed';}catch(_){foldOpen[k]=true;}});
+function foldHtml(k){
+  var f=FOLDS[k],ms=S.matches.filter(f.pick),done=ms.filter(function(m){return m.r;}).length,open=foldOpen[k];
+  return '<section><button class="fold" data-fold="'+k+'" aria-expanded="'+open+'" aria-controls="list-'+k+'"><h2>'+f.title+'</h2><span class="sub">'+done+' / '+ms.length+'경기 종료</span><span class="chev" aria-hidden="true">'+(open?'접기 ▲':'펼치기 ▼')+'</span></button>'+
+    '<div class="list" id="list-'+k+'"'+(open?'':' hidden')+'>'+(ms.length?listHtml(f.pick):'<p class="empty">아직 등록된 경기가 없어요</p>')+'</div></section>';
+}
 function byId(id){return S.matches.filter(function(x){return x.id===id;})[0];}
 
 /* PIN: kept only in this browser for convenience */
@@ -145,9 +153,9 @@ function tableHtml(lg){
   return '<div class="tbl"><div class="tbl-h '+lg+'"><span class="tag '+lg+'">'+lg+'</span>'+LG[lg]+'</div><table><thead><tr><th>순위</th><th style="text-align:left;padding-left:6px">팀</th><th>승</th><th>무</th><th>패</th><th>승점</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
 }
 
-function listHtml(){
+function listHtml(pick){
   var t=todayStr(),groups={},order=[];
-  sorted().forEach(function(m){if(!groups[m.date]){groups[m.date]=[];order.push(m.date);}groups[m.date].push(m);});
+  sorted().filter(pick).forEach(function(m){if(!groups[m.date]){groups[m.date]=[];order.push(m.date);}groups[m.date].push(m);});
   if(!order.length)return '<p class="empty">'+(loaded?'등록된 경기가 없습니다.':'경기 일정을 불러오는 중…')+'</p>';
   return order.map(function(ds){
     return '<div class="dgroup"><div class="date-h"><b>'+(+ds.slice(5,7))+'/'+(+ds.slice(8,10))+'</b><span>('+wd(ds)+')</span>'+(ds===t?'<span class="td">오늘</span>':'')+'</div><div class="rows">'+
@@ -275,7 +283,6 @@ function bracketHtml(){
 
 function render(){
   var y=window.scrollY;
-  var done=S.matches.filter(function(m){return m.r;}).length;
   app.innerHTML='<div class="wrap">'+
    '<div class="head"><div><h1>D-PGA 스크린대회 경기현황</h1><p class="sub">2026년 11~12월 · D리그·P리그 각 5팀 · 승 3점, 무 1점, 패 0점</p></div>'+
    '<span class="mode">경기를 누르고 승·무·패를 고르면 바로 저장돼요 (입력 PIN 필요)</span>'+
@@ -283,7 +290,7 @@ function render(){
    '<section><div class="sec-h"><h2>순위표</h2><span class="sub">입력된 결과로 자동 계산</span></div><div class="tables">'+tableHtml('D')+tableHtml('P')+'</div></section>'+
    bracketHtml()+
    '<section><div class="sec-h"><h2>경기 달력</h2><div class="legend"><span><i style="background:var(--d)"></i>D리그</span><span><i style="background:var(--p)"></i>P리그</span><span><i style="background:var(--k)"></i>결선</span><span><i style="background:var(--today)"></i>오늘</span></div></div>'+calendarHtml()+'</section>'+
-   '<section><button class="fold" id="fold-list" aria-expanded="'+listOpen+'" aria-controls="matchlist"><h2>경기 일정·결과</h2><span class="sub">'+done+' / '+S.matches.length+'경기 종료</span><span class="chev" aria-hidden="true">'+(listOpen?'접기 ▲':'펼치기 ▼')+'</span></button><div class="list" id="matchlist"'+(listOpen?'':' hidden')+'>'+listHtml()+'</div></section>'+
+   foldHtml('q')+foldHtml('f')+
    addHtml()+
    (getPin()?'<p class="sub" style="text-align:center">이 기기에 입력 PIN이 저장돼 있어요 · <button class="linkb" id="forget">PIN 지우기</button></p>':'')+
   rouletteHtml()+
@@ -351,7 +358,7 @@ document.addEventListener('click',function(e){
   var nav=t.closest('[data-nav]'); if(nav){var ms=monthsAvail();month=ms[Math.max(0,Math.min(ms.length-1,ms.indexOf(month)+(+nav.dataset.nav)))];render();return;}
   var row=t.closest('.chip,.row,.bm'); if(row){sheet(row.dataset.id);return;}
   if(t.id==='scrim'||t.closest('[data-close]')){closeSheet();return;}
-  if(t.closest('#fold-list')){listOpen=!listOpen;try{localStorage.setItem('dpga-list',listOpen?'open':'closed');}catch(_){}render();return;}
+  var fb=t.closest('[data-fold]');if(fb){var k=fb.dataset.fold;foldOpen[k]=!foldOpen[k];try{localStorage.setItem('dpga-fold-'+k,foldOpen[k]?'open':'closed');}catch(_){}render();return;}
   if(t.id==='forget'){setPin('');render();toast('이 기기의 PIN을 지웠어요');return;}
   var rb=t.closest('[data-r]');
   if(rb&&openId){
