@@ -166,7 +166,7 @@ function listHtml(pick){
 }
 
 function addHtml(){
-  return '<section><div class="sec-h"><h2>경기 추가</h2><span class="sub">리그 경기와 결선(와카·4강·부활전·결승)을 넣을 수 있어요. 결선 팀은 미정으로 두면 결과에 따라 자동으로 채워져요</span></div>'+
+  return '<section><div class="sec-h"><h2>경기 추가</h2></div>'+
   '<form class="add" id="addf"><label>리그<select id="add-lg"><option value="D">D리그</option><option value="P">P리그</option><option value="WC">와카전</option><option value="SF">4강전</option><option value="R">패자부활전(3팀)</option><option value="F">결승전(3팀)</option></select></label><label>날짜<input id="add-date" type="date" value="2026-12-01" required></label>'+
   '<label>팀1<select id="add-a">'+teamOpts('D')+'</select></label><label>팀2<select id="add-b">'+teamOpts('D')+'</select></label>'+
   '<label class="full" id="add-cl" hidden>팀3<select id="add-c">'+teamOpts('R')+'</select></label>'+
@@ -260,7 +260,7 @@ function doSpin(){
 }
 
 function bracketHtml(){
-  var sd=seeds(),bp=bracketPeople(),left=leagueLeft('D')+leagueLeft('P');
+  var sd=seeds(),bp=bracketPeople();
   function nm(t,ph){return t?'<b>'+esc(t)+'</b>':'<i>'+esc(ph)+'</i>';}
   function stageMatches(lg){
     var ms=byStage(lg);
@@ -274,8 +274,7 @@ function bracketHtml(){
   }
   function list(arr,phs){return phs.map(function(ph,i){return nm(arr[i],ph);}).join('<span class="x">·</span>');}
   /* 와카전 3위 팀 is shown by name only once that league has finished; 3위 can still change before then */
-  var seedNote=sd.final?'리그 종료 · 확정':'현재 순위 기준 · 리그 '+left+'경기 남음';
-  return '<section><div class="sec-h"><h2>결선 대진표</h2><span class="sub">'+esc(seedNote)+'</span></div><div class="bracket">'+
+  return '<section><div class="sec-h"><h2>결선 대진표</h2></div><div class="bracket">'+
     '<div class="bstage"><h3>4강전 <small>각 리그 1·2위 · 승자는 결승 직행</small></h3><p class="bseed">'+list([sd.D[0],sd.D[1],sd.P[0],sd.P[1]],['D1위','D2위','P1위','P2위'])+'</p>'+stageMatches('SF')+'</div>'+
     '<div class="bstage"><h3>와일드카드전 <small>각 리그 3위 · 승자는 패자부활전</small></h3><p class="bseed">'+list([leagueLeft('D')?null:sd.D[2],leagueLeft('P')?null:sd.P[2]],['D리그 3위팀','P리그 3위팀'])+'</p>'+stageMatches('WC')+'</div>'+
     '<div class="bstage"><h3>패자부활전 <small>3팀 · 1등은 결승 진출</small></h3><p class="bseed">'+list(bp.r,['4강 패자','4강 패자','와카 승자'])+'</p>'+stageMatches('R')+'</div>'+
@@ -287,9 +286,8 @@ function render(){
   var y=window.scrollY;
   app.innerHTML='<div class="wrap">'+
    '<div class="head"><div><h1>D-PGA 스크린대회 경기현황</h1><p class="sub">2026년 11~12월 · D리그·P리그 각 5팀 · 승 3점, 무 1점, 패 0점</p></div>'+
-   '<span class="mode">경기를 누르고 승·무·패를 고르면 바로 저장돼요 (입력 PIN 필요)</span>'+
    (loadErr?'<p class="err">'+esc(loadErr)+'</p>':'')+'</div>'+
-   '<section><div class="sec-h"><h2>순위표</h2><span class="sub">입력된 결과로 자동 계산</span></div><div class="tables">'+tableHtml('D')+tableHtml('P')+'</div></section>'+
+   '<section><div class="sec-h"><h2>순위표</h2></div><div class="tables">'+tableHtml('D')+tableHtml('P')+'</div></section>'+
    bracketHtml()+
    '<section><div class="sec-h"><h2>경기 달력</h2><div class="legend"><span><i style="background:var(--d)"></i>D리그</span><span><i style="background:var(--p)"></i>P리그</span><span><i style="background:var(--k)"></i>결선</span><span><i style="background:var(--today)"></i>오늘</span></div></div>'+calendarHtml()+'</section>'+
    foldHtml('q')+foldHtml('f')+
