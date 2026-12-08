@@ -122,6 +122,10 @@ td.w{color:var(--win)} td.l{color:var(--loss)} td.dr{color:var(--draw)}
 .add label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted)}
 .add select,.add input{font:inherit;font-size:15px;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);width:100%}
 .add .full{grid-column:1/-1}
+.add label{min-width:0}
+/* iOS Safari gives date/time inputs an intrinsic width that overflows the grid cell */
+.add input[type=date],.add input[type=time]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;box-sizing:border-box;min-height:42px;text-align:left}
+.add input::-webkit-date-and-time-value{text-align:left;margin:0}
 
 /* sheet */
 .scrim{position:fixed;inset:0;background:rgba(10,15,12,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
