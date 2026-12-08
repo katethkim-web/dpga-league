@@ -76,7 +76,8 @@ function setMatches(raw){
 /* 예선(리그전) and 결선 lists fold separately; each viewer's choice is remembered on their device */
 var FOLDS={q:{title:'예선 일정·결과',pick:function(m){return !isPO(m.lg);}},f:{title:'결선 일정·결과',pick:function(m){return isPO(m.lg);}}};
 var foldOpen={};
-Object.keys(FOLDS).forEach(function(k){try{foldOpen[k]=localStorage.getItem('dpga-fold-'+k)!=='closed';}catch(_){foldOpen[k]=true;}});
+/* folded by default; opens only if this viewer opened it before */
+Object.keys(FOLDS).forEach(function(k){try{foldOpen[k]=localStorage.getItem('dpga-fold-'+k)==='open';}catch(_){foldOpen[k]=false;}});
 function foldHtml(k){
   var f=FOLDS[k],ms=S.matches.filter(f.pick),done=ms.filter(function(m){return m.r;}).length,open=foldOpen[k];
   return '<section><button class="fold" data-fold="'+k+'" aria-expanded="'+open+'" aria-controls="list-'+k+'"><h2>'+f.title+'</h2><span class="sub">'+done+' / '+ms.length+'경기 종료</span><span class="chev" aria-hidden="true">'+(open?'접기 ▲':'펼치기 ▼')+'</span></button>'+
