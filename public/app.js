@@ -62,6 +62,7 @@ function bracketPeople(){
   var sd=seeds(),sf=decided('SF'),wc=decided('WC'),rr=decided('R');
   return {
     wc: sd.final?[sd.D[2],sd.P[2]]:[],
+    sf: sd.final?[[sd.D[0],sd.P[1]],[sd.D[1],sd.P[0]]]:[],
     r: sf.reduce(function(a,m){return a.concat(losersOf(m));},[]).concat(wc.map(winner)),
     f: sf.map(winner).concat(rr.map(winner))
   };
@@ -70,6 +71,12 @@ function setMatches(raw){
   S.raw=raw;
   S.matches=raw.map(function(m){var v=Object.assign({},m);if(is3(v.lg)&&!v.c)v.c=TBD;return v;});
   var bp=bracketPeople(); byStage('WC').forEach(function(m){fillSlots(m,bp.wc.slice());});
+  var sfp=bracketPeople().sf;
+  byStage('SF').forEach(function(m){
+    var named=teamsOf(m).filter(function(t){return t!==TBD;});
+    var pair=sfp.filter(function(pr){return named.every(function(t){return pr.indexOf(t)>=0;});})[0];
+    if(pair){fillSlots(m,pair.slice());sfp=sfp.filter(function(pr){return pr!==pair;});}
+  });
   bp=bracketPeople(); byStage('R').forEach(function(m){fillSlots(m,bp.r.slice());});
   bp=bracketPeople(); byStage('F').forEach(function(m){fillSlots(m,bp.f.slice());});
 }
@@ -297,7 +304,7 @@ function bracketHtml(){
   function list(arr,phs){return phs.map(function(ph,i){return nm(arr[i],ph);}).join('<span class="x">·</span>');}
   /* 와카전 3위 팀 is shown by name only once that league has finished; 3위 can still change before then */
   return '<section><div class="sec-h"><h2>결선 대진표</h2></div><div class="bracket">'+
-    '<div class="bstage"><h3>4강전 <small>각 리그 1·2위 · 승자는 결승 직행</small></h3><p class="bseed">'+list([sd.D[0],sd.D[1],sd.P[0],sd.P[1]],['D1위','D2위','P1위','P2위'])+'</p>'+stageMatches('SF')+'</div>'+
+    '<div class="bstage"><h3>4강전 <small>D1위 vs P2위 · D2위 vs P1위 · 승자는 결승 직행</small></h3><p class="bseed">'+list([sd.D[0],sd.P[1]],['D리그 1위팀','P리그 2위팀']).replace('<span class="x">·</span>','<span class="x">vs</span>')+'<br>'+list([sd.D[1],sd.P[0]],['D리그 2위팀','P리그 1위팀']).replace('<span class="x">·</span>','<span class="x">vs</span>')+'</p>'+stageMatches('SF')+'</div>'+
     '<div class="bstage"><h3>와일드카드전 <small>각 리그 3위 · 승자는 패자부활전</small></h3><p class="bseed">'+list([leagueLeft('D')?null:sd.D[2],leagueLeft('P')?null:sd.P[2]],['D리그 3위팀','P리그 3위팀'])+'</p>'+stageMatches('WC')+'</div>'+
     '<div class="bstage"><h3>패자부활전 <small>3팀 · 1등은 결승 진출</small></h3><p class="bseed">'+list(bp.r,['4강 패자','4강 패자','와카 승자'])+'</p>'+stageMatches('R')+'</div>'+
     '<div class="bstage fin"><h3>결승전 <small>3팀</small></h3><p class="bseed">'+list(bp.f,['4강 승자','4강 승자','부활전 1등'])+'</p>'+stageMatches('F')+'</div>'+
