@@ -98,7 +98,18 @@ function standings(lg){
     else {var w=m.r==='A'?m.a:m.b,l=m.r==='A'?m.b:m.a;by[w].w++;by[l].l++;}
   });
   rows.forEach(function(r){r.pt=r.w*3+r.d;});
-  function cmp(x,y){return (y.pt-x.pt)||(y.w-x.w)||(x.l-y.l);}
+  /* 승자승: among teams level on points, rank by points earned in the matches between those teams only */
+  rows.forEach(function(r){
+    var tied=rows.filter(function(o){return o.pt===r.pt;}).map(function(o){return o.name;});
+    r.h2h=0;
+    if(tied.length<2)return;
+    S.matches.forEach(function(m){
+      if(m.lg!==lg||!m.r||tied.indexOf(m.a)<0||tied.indexOf(m.b)<0)return;
+      if(m.r==='D'){if(m.a===r.name||m.b===r.name)r.h2h+=1;}
+      else if((m.r==='A'?m.a:m.b)===r.name)r.h2h+=3;
+    });
+  });
+  function cmp(x,y){return (y.pt-x.pt)||(y.h2h-x.h2h)||(y.w-x.w)||(x.l-y.l);}
   rows.sort(function(x,y){return cmp(x,y)||(x.i-y.i);});
   rows.forEach(function(r){r.rank=1+rows.filter(function(o){return cmp(o,r)<0;}).length;});
   return rows;
