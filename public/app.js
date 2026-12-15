@@ -165,13 +165,24 @@ function listHtml(pick){
   }).join('');
 }
 
+/* The add form keeps what the user is typing in ADD, so the 20-second refresh (which redraws the page) never wipes it. */
+var ADD={lg:'D',date:todayStr(),a:null,b:null,c:'미정',time:'20:00'};
 function addHtml(){
+  var lgs=[['D','D리그'],['P','P리그'],['WC','와카전'],['SF','4강전'],['R','패자부활전(3팀)'],['F','결승전(3팀)']];
   return '<section><div class="sec-h"><h2>경기 추가</h2></div>'+
-  '<form class="add" id="addf" novalidate><label>리그<select id="add-lg"><option value="D">D리그</option><option value="P">P리그</option><option value="WC">와카전</option><option value="SF">4강전</option><option value="R">패자부활전(3팀)</option><option value="F">결승전(3팀)</option></select></label><label>날짜<input id="add-date" type="date" value="2026-12-01" required></label>'+
-  '<label>팀1<select id="add-a">'+teamOpts('D')+'</select></label><label>팀2<select id="add-b">'+teamOpts('D')+'</select></label>'+
-  '<label class="full" id="add-cl" hidden>팀3<select id="add-c">'+teamOpts('R')+'</select></label>'+
-  '<label class="full">시간<input id="add-time" type="time" value="20:00" required></label>'+
+  '<form class="add" id="addf" novalidate><label>리그<select id="add-lg">'+lgs.map(function(x){return '<option value="'+x[0]+'"'+(x[0]===ADD.lg?' selected':'')+'>'+x[1]+'</option>';}).join('')+'</select></label>'+
+  '<label>날짜<input id="add-date" type="date" value="'+esc(ADD.date)+'" required></label>'+
+  '<label>팀1<select id="add-a">'+teamOpts(ADD.lg,ADD.a)+'</select></label><label>팀2<select id="add-b">'+teamOpts(ADD.lg,ADD.b)+'</select></label>'+
+  '<label class="full" id="add-cl"'+(is3(ADD.lg)?'':' hidden')+'>팀3<select id="add-c">'+teamOpts('R',ADD.c)+'</select></label>'+
+  '<label class="full">시간<input id="add-time" type="time" value="'+esc(ADD.time)+'" required></label>'+
   '<button class="btn main full" type="submit">경기 추가</button></form></section>';
+}
+var addFresh=false;
+function readAdd(){
+  if(addFresh){addFresh=false;return;}
+  var g=function(id){var el=document.getElementById(id);return el?el.value:null;};
+  if(!document.getElementById('addf'))return;
+  ADD={lg:g('add-lg'),date:g('add-date'),a:g('add-a'),b:g('add-b'),c:g('add-c'),time:g('add-time')};
 }
 
 /* ---- course roulette: runs only in this browser, nothing is saved to the server ---- */
@@ -284,6 +295,7 @@ function bracketHtml(){
 
 function render(){
   var y=window.scrollY;
+  readAdd();
   app.innerHTML='<div class="wrap">'+
    '<div class="head"><div><h1>D-PGA 스크린대회 경기현황</h1><p class="sub">2026년 11~12월 · D리그·P리그 각 5팀 · 승 3점, 무 1점, 패 0점</p></div>'+
    (loadErr?'<p class="err">'+esc(loadErr)+'</p>':'')+'</div>'+
@@ -385,12 +397,14 @@ document.addEventListener('click',function(e){
   }
 });
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeSheet();});
+document.addEventListener('input',function(e){if(e.target.closest&&e.target.closest('#addf'))readAdd();});
 document.addEventListener('change',function(e){
   if(e.target.id==='add-lg'){
     var o=teamOpts(e.target.value);
     document.getElementById('add-a').innerHTML=o;document.getElementById('add-b').innerHTML=o;document.getElementById('add-c').innerHTML=teamOpts('R');
     document.getElementById('add-cl').hidden=!is3(e.target.value);
   }
+  if(e.target.closest&&e.target.closest('#addf'))readAdd();
 });
 document.addEventListener('submit',function(e){
   if(e.target.id!=='addf')return; e.preventDefault();
@@ -406,7 +420,7 @@ document.addEventListener('submit',function(e){
     if(!box){e.target.insertAdjacentHTML('beforeend','<label class="full pinl" id="add-pinl">입력 PIN<input id="add-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="숫자 4자리"></label>');document.getElementById('add-pin').focus();toast('입력 PIN을 넣고 다시 눌러 주세요');return;}
     pin=box.value.trim(); if(!/^\d{4,8}$/.test(pin)){toast('입력 PIN(숫자 4자리)을 넣어 주세요');box.focus();return;}
   }
-  send({pin:pin,op:'add',lg:lg,a:a,b:b,c:c,date:ds,time:tm},'경기를 추가했어요').then(function(ok){if(ok)month=ds.slice(0,7),render();});
+  send({pin:pin,op:'add',lg:lg,a:a,b:b,c:c,date:ds,time:tm},'경기를 추가했어요').then(function(ok){if(ok){ADD={lg:lg,date:ds,a:null,b:null,c:'미정',time:tm};addFresh=true;month=ds.slice(0,7);render();}});
 });
 
 var t0=todayStr().slice(0,7); month=monthsAvail().indexOf(t0)>=0?t0:'2026-11';
