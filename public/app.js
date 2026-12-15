@@ -167,10 +167,10 @@ function listHtml(pick){
 
 function addHtml(){
   return '<section><div class="sec-h"><h2>경기 추가</h2></div>'+
-  '<form class="add" id="addf"><label>리그<select id="add-lg"><option value="D">D리그</option><option value="P">P리그</option><option value="WC">와카전</option><option value="SF">4강전</option><option value="R">패자부활전(3팀)</option><option value="F">결승전(3팀)</option></select></label><label>날짜<input id="add-date" type="date" value="2026-12-01" required></label>'+
+  '<form class="add" id="addf" novalidate><label>리그<select id="add-lg"><option value="D">D리그</option><option value="P">P리그</option><option value="WC">와카전</option><option value="SF">4강전</option><option value="R">패자부활전(3팀)</option><option value="F">결승전(3팀)</option></select></label><label>날짜<input id="add-date" type="date" value="2026-12-01" required></label>'+
   '<label>팀1<select id="add-a">'+teamOpts('D')+'</select></label><label>팀2<select id="add-b">'+teamOpts('D')+'</select></label>'+
   '<label class="full" id="add-cl" hidden>팀3<select id="add-c">'+teamOpts('R')+'</select></label>'+
-  '<label class="full">시간<input id="add-time" type="time" value="20:00" step="1800" required></label>'+
+  '<label class="full">시간<input id="add-time" type="time" value="20:00" required></label>'+
   '<button class="btn main full" type="submit">경기 추가</button></form></section>';
 }
 
@@ -395,11 +395,11 @@ document.addEventListener('change',function(e){
 document.addEventListener('submit',function(e){
   if(e.target.id!=='addf')return; e.preventDefault();
   var lg=document.getElementById('add-lg').value,a=document.getElementById('add-a').value,b=document.getElementById('add-b').value,
-      ds=document.getElementById('add-date').value,tm=document.getElementById('add-time').value;
+      ds=document.getElementById('add-date').value,tm=(document.getElementById('add-time').value||'').slice(0,5);
   var c=is3(lg)?document.getElementById('add-c').value:null;
   var named=[a,b].concat(c?[c]:[]).filter(function(t){return t!==TBD;});
   if(named.some(function(t,i){return named.indexOf(t)!==i;})){toast('서로 다른 팀을 골라 주세요');return;}
-  if(!ds||!tm){toast('날짜와 시간을 넣어 주세요');return;}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(ds)||!/^\d{2}:\d{2}$/.test(tm)){toast('날짜와 시간을 넣어 주세요');return;}
   var pin=getPin();
   if(!pin){
     var box=document.getElementById('add-pin');
