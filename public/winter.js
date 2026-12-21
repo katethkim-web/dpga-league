@@ -17,6 +17,9 @@ function toast(msg){var t=document.querySelector('.toast');if(t)t.remove();t=doc
 
 /* 팀 매칭(예정): 성별마다 핸디 순으로 줄 세우고 맨 위+맨 아래, 그다음 위+그다음 아래 …
    홀수면 그 성별에서 가장 늦게 접수한 사람은 짝이 없어 대기. */
+/* 팀 핸디 = 두 사람 핸디의 평균. 반올림하지 않고 그대로(소수 둘째 자리까지) 보여 줌 */
+function teamHandi(p){return Math.round((Number(p[0].handi)+Number(p[1].handi))*50)/100;}
+function fmtTeam(h){var a=Math.abs(h),t=(Math.round(a*100)%10)?a.toFixed(2):a.toFixed(1);return (h>0?"+":h<0?"-":"")+t;}
 function teams(){
   var out={M:{teams:[],wait:null},F:{teams:[],wait:null}};
   ['M','F'].forEach(function(g){
@@ -49,7 +52,7 @@ function listHtml(){
     var t=tm[g];
     if(!t.teams.length&&!t.wait)return '';
     return '<div class="tgroup"><h3>'+gName(g)+'자 팀</h3>'+t.teams.map(function(p,i){
-      return '<div class="tm2"><span class="tno">'+gName(g)+(i+1)+'</span><span>'+esc(p[0].name)+' <small>'+fmtHandi(p[0].handi)+'</small></span><span class="x">+</span><span>'+esc(p[1].name)+' <small>'+fmtHandi(p[1].handi)+'</small></span></div>';
+      return '<div class="tm2"><span class="tno">'+gName(g)+(i+1)+'</span><span>'+esc(p[0].name)+' <small>'+fmtHandi(p[0].handi)+'</small></span><span class="x">+</span><span>'+esc(p[1].name)+' <small>'+fmtHandi(p[1].handi)+'</small></span><span class="th">팀 핸디 <b>'+fmtTeam(teamHandi(p))+'</b></span></div>';
     }).join('')+(t.wait?'<p class="bnote">짝 대기: '+esc(t.wait.name)+' ('+fmtHandi(t.wait.handi)+') · 같은 성별 1명이 더 접수하면 팀이 돼요</p>':'')+'</div>';
   }
   return '<p class="sub" style="margin:0">총 '+E.entries.length+'명 · 남 '+m+' · 여 '+f+'</p>'+
