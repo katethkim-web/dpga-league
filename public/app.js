@@ -311,11 +311,13 @@ function bracketHtml(){
   '</div></section>';
 }
 
+function view(){var h=(location.hash||'').replace('#','');return h==='fall'||h==='winter'?h:'home';}
 function render(){
+  if(view()!=='fall'){closeSheet();if(window.W27)window.W27.render(app,view());return;}
   var y=window.scrollY;
   readAdd();
   app.innerHTML='<div class="wrap">'+
-   '<div class="head"><div><h1>D-PGA 스크린대회 경기현황</h1><p class="sub">2026년 11~12월 · D리그·P리그 각 5팀 · 승 3점, 무 1점, 패 0점</p></div>'+
+   '<a class="back" href="#">‹ 대회 선택</a><div class="head"><div><h1>D-PGA 스크린대회 경기현황</h1><p class="sub">2026년 11~12월 · D리그·P리그 각 5팀 · 승 3점, 무 1점, 패 0점</p></div>'+
    (loadErr?'<p class="err">'+esc(loadErr)+'</p>':'')+'</div>'+
    '<section><div class="sec-h"><h2>순위표</h2></div><div class="tables">'+tableHtml('D')+tableHtml('P')+'</div></section>'+
    bracketHtml()+
@@ -357,6 +359,7 @@ var tEl=null,tTimer=null;
 function toast(msg){if(tEl)tEl.remove();tEl=document.createElement('div');tEl.className='toast';tEl.setAttribute('role','status');tEl.textContent=msg;document.body.appendChild(tEl);clearTimeout(tTimer);tTimer=setTimeout(function(){if(tEl){tEl.remove();tEl=null;}},2800);}
 
 function load(){
+  if(view()!=='fall')return Promise.resolve();
   return fetch('/api/state',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error();return r.json();})
   .then(function(j){setMatches(j.matches||[]);loaded=true;loadErr='';if(!busy&&!spinning)render();})
   .catch(function(){loadErr='결과를 불러오지 못했어요. 잠시 후 새로고침해 주세요.';render();});
@@ -443,6 +446,7 @@ document.addEventListener('submit',function(e){
 
 var t0=todayStr().slice(0,7); month=monthsAvail().indexOf(t0)>=0?t0:'2026-11';
 render(); load();
+window.addEventListener('hashchange',function(){window.scrollTo(0,0);render();load();});
 setInterval(function(){if(!document.hidden&&!openId&&!busy&&!spinning)load();},20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&!openId)load();});
 })();

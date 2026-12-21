@@ -1,0 +1,143 @@
+/* 첫 화면(대회 선택)과 2027 겨울 스크린대회 접수 화면.
+   app.js의 render()가 #fall 이 아닐 때 W27.render(app, view)를 부른다. */
+(function(){
+'use strict';
+var ACCOUNT='351-0536-1100-33', BANK='농협', HOLDER='이명운', FEE='5만원';
+var E={entries:[],loaded:false,err:''}, timer=null, busy=false, adminOpen=false;
+var F={name:'',gender:'M',sign:'-',num:''}; // form state survives list refreshes
+
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function pad(n){return (n<10?'0':'')+n;}
+function fmtHandi(h){h=Number(h);return (h>0?'+':h<0?'-':'')+Math.abs(h).toFixed(1);}
+function fmtAt(iso){var d=new Date(iso);return d.getFullYear()+'.'+pad(d.getMonth()+1)+'.'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes());}
+function gName(g){return g==='M'?'남':'여';}
+function getPin(){try{return localStorage.getItem('dpga-pin')||'';}catch(_){return '';}}
+function setPin(p){try{if(p)localStorage.setItem('dpga-pin',p);else localStorage.removeItem('dpga-pin');}catch(_){}}
+function toast(msg){var t=document.querySelector('.toast');if(t)t.remove();t=document.createElement('div');t.className='toast';t.setAttribute('role','status');t.textContent=msg;document.body.appendChild(t);setTimeout(function(){t.remove();},2800);}
+
+/* 팀 매칭(예정): 성별마다 핸디 순으로 줄 세우고 맨 위+맨 아래, 그다음 위+그다음 아래 …
+   홀수면 그 성별에서 가장 늦게 접수한 사람은 짝이 없어 대기. */
+function teams(){
+  var out={M:{teams:[],wait:null},F:{teams:[],wait:null}};
+  ['M','F'].forEach(function(g){
+    var ps=E.entries.filter(function(e){return e.gender===g;}); // already in 접수 순서
+    if(ps.length%2){out[g].wait=ps[ps.length-1];ps=ps.slice(0,-1);}
+    ps=ps.slice().sort(function(a,b){return Number(a.handi)-Number(b.handi);});
+    for(var i=0;i<ps.length/2;i++)out[g].teams.push([ps[i],ps[ps.length-1-i]]);
+  });
+  return out;
+}
+
+function homeHtml(){
+  return '<div class="wrap"><div class="head"><h1>D-PGA 스크린대회</h1><p class="sub">대회를 골라 들어가세요</p></div>'+
+    '<div class="pick">'+
+      '<a class="pickc new" href="#winter"><span class="pill go">접수 중</span><b>2027 겨울 스크린대회</b><span>2027년 1~2월 · 2:2 포썸 스트로크</span></a>'+
+      '<a class="pickc" href="#fall"><span class="pill done">진행 중</span><b>2026 스크린대회</b><span>2026년 11~12월 · D리그·P리그 경기현황</span></a>'+
+    '</div></div>';
+}
+
+function listHtml(){
+  if(!E.loaded)return '<p class="empty">'+(E.err?esc(E.err):'접수 명단을 불러오는 중…')+'</p>';
+  if(!E.entries.length)return '<p class="empty">아직 접수한 사람이 없어요. 첫 번째로 접수해 주세요.</p>';
+  var m=E.entries.filter(function(e){return e.gender==='M';}).length, f=E.entries.length-m;
+  var rows=E.entries.map(function(e,i){
+    return '<tr><td class="no">'+(i+1)+'</td><td class="nm">'+esc(e.name)+'</td><td>'+gName(e.gender)+'</td><td class="hd">'+fmtHandi(e.handi)+'</td><td class="at">'+fmtAt(e.created_at)+'</td>'+
+      (adminOpen?'<td><button class="btn danger xs" data-del="'+esc(e.id)+'">취소</button></td>':'')+'</tr>';
+  }).join('');
+  var tm=teams();
+  function teamList(g){
+    var t=tm[g];
+    if(!t.teams.length&&!t.wait)return '';
+    return '<div class="tgroup"><h3>'+gName(g)+'자 팀</h3>'+t.teams.map(function(p,i){
+      return '<div class="tm2"><span class="tno">'+gName(g)+(i+1)+'</span><span>'+esc(p[0].name)+' <small>'+fmtHandi(p[0].handi)+'</small></span><span class="x">+</span><span>'+esc(p[1].name)+' <small>'+fmtHandi(p[1].handi)+'</small></span></div>';
+    }).join('')+(t.wait?'<p class="bnote">짝 대기: '+esc(t.wait.name)+' ('+fmtHandi(t.wait.handi)+') · 같은 성별 1명이 더 접수하면 팀이 돼요</p>':'')+'</div>';
+  }
+  return '<p class="sub" style="margin:0">총 '+E.entries.length+'명 · 남 '+m+' · 여 '+f+'</p>'+
+    '<div class="tblwrap"><table class="etbl"><thead><tr><th>#</th><th>이름</th><th>성별</th><th>핸디</th><th>접수 시각</th>'+(adminOpen?'<th></th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table></div>'+
+    '<section class="teams"><div class="sec-h"><h2>팀 매칭 (예정)</h2></div><p class="bnote">동성끼리, 핸디 순으로 최상위+최하위, 그다음+그다음으로 묶어요</p>'+teamList('M')+teamList('F')+'</section>';
+}
+
+function winterHtml(){
+  return '<div class="wrap"><a class="back" href="#">‹ 대회 선택</a>'+
+    '<div class="head"><div><h1>D-PGA 2027 겨울 스크린대회</h1><p class="sub">2:2 포썸 스트로크 · 대전 구암오늘 골프존 · DPGA 정회원 누구나</p></div></div>'+
+    '<section><div class="sec-h"><h2>참가 접수</h2></div>'+
+    '<div class="fee"><span>참가비 <b>'+FEE+'</b> · '+BANK+' '+ACCOUNT+' '+HOLDER+'</span><button class="copyb" id="copy-acc" type="button">계좌 복사</button></div>'+
+    '<form class="add" id="w27f" novalidate>'+
+      '<label class="full">이름<input id="w-name" type="text" maxlength="20" autocomplete="name" placeholder="예) 이명운" value="'+esc(F.name)+'"></label>'+
+      '<div class="full fld"><span class="lbl">성별</span><div class="seg" role="radiogroup" aria-label="성별">'+
+        ['M','F'].map(function(g){return '<button type="button" class="segb'+(F.gender===g?' on':'')+'" data-g="'+g+'" role="radio" aria-checked="'+(F.gender===g)+'">'+gName(g)+'</button>';}).join('')+'</div></div>'+
+      '<div class="full fld"><span class="lbl">G핸디 (오늘 기준)</span><div class="hrow"><div class="seg sign" role="radiogroup" aria-label="부호">'+
+        ['+','-'].map(function(s){return '<button type="button" class="segb'+(F.sign===s?' on':'')+'" data-s="'+s+'" role="radio" aria-checked="'+(F.sign===s)+'">'+(s==='-'?'−':'+')+'</button>';}).join('')+
+        '</div><input id="w-num" type="text" inputmode="decimal" placeholder="예) 14.1" value="'+esc(F.num)+'" aria-label="핸디 숫자"></div></div>'+
+      '<button class="btn main full" type="submit">접수하기</button>'+
+    '</form><p class="bnote">인원은 2의 배수로 커트합니다</p></section>'+
+    '<section><div class="sec-h"><h2>접수 명단</h2><button class="linkb" id="w-admin" type="button">'+(adminOpen?'관리 닫기':'관리')+'</button></div>'+
+    (adminOpen&&!getPin()?'<label class="pinl">입력 PIN (접수 취소용)<input id="w-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="숫자 4자리"></label>':'')+
+    '<div id="w27-list" class="w27list">'+listHtml()+'</div></section></div>';
+}
+
+function refreshList(){var el=document.getElementById('w27-list');if(el)el.innerHTML=listHtml();}
+function load(){
+  return fetch('/api/w27',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json();})
+    .then(function(j){E.entries=j.entries||[];E.loaded=true;E.err='';refreshList();})
+    .catch(function(){E.err='명단을 불러오지 못했어요. 잠시 후 새로고침해 주세요.';refreshList();});
+}
+function post(body){
+  busy=true;
+  return fetch('/api/w27',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)})
+    .then(function(r){return r.json().catch(function(){return {};}).then(function(j){return {s:r.status,j:j};});})
+    .then(function(x){busy=false;if(x.s===200&&x.j.entries){E.entries=x.j.entries;E.loaded=true;refreshList();}return x;})
+    .catch(function(){busy=false;return {s:0,j:{error:'인터넷 연결을 확인해 주세요'}};});
+}
+
+function render(app,view){
+  clearInterval(timer);timer=null;
+  if(view==='winter'){
+    app.innerHTML=winterHtml();
+    load();
+    timer=setInterval(function(){if(!document.hidden&&!busy)load();},20000);
+  } else app.innerHTML=homeHtml();
+}
+
+document.addEventListener('click',function(e){
+  var t=e.target;
+  if(!document.getElementById('w27f')&&!t.closest('#w-admin'))return;
+  var gb=t.closest('[data-g]');if(gb){F.gender=gb.dataset.g;document.querySelectorAll('[data-g]').forEach(function(b){var on=b===gb;b.classList.toggle('on',on);b.setAttribute('aria-checked',on);});return;}
+  var sb=t.closest('[data-s]');if(sb){F.sign=sb.dataset.s;document.querySelectorAll('[data-s]').forEach(function(b){var on=b===sb;b.classList.toggle('on',on);b.setAttribute('aria-checked',on);});return;}
+  if(t.id==='copy-acc'){
+    var fallback=function(){toast('계좌번호: '+ACCOUNT+' ('+BANK+' '+HOLDER+')');};
+    try{navigator.clipboard.writeText(ACCOUNT).then(function(){toast('계좌번호를 복사했어요 · '+BANK+' '+HOLDER);},fallback);}catch(_){fallback();}
+    return;
+  }
+  if(t.id==='w-admin'){adminOpen=!adminOpen;var app=document.getElementById('app');app.innerHTML=winterHtml();return;}
+  var del=t.closest('[data-del]');
+  if(del){
+    var pin=getPin();
+    if(!pin){var pe=document.getElementById('w-pin');pin=pe?pe.value.trim():'';if(!/^\d{4,8}$/.test(pin)){toast('입력 PIN을 넣어 주세요');if(pe)pe.focus();return;}}
+    if(del.dataset.armed!=='1'){del.dataset.armed='1';del.textContent='한 번 더';return;}
+    post({op:'remove',id:del.dataset.del,pin:pin}).then(function(x){
+      if(x.s===200){setPin(pin);toast('접수를 취소했어요');}
+      else{if(x.s===401)setPin('');toast(x.j.error||'취소하지 못했어요');refreshList();}
+    });
+  }
+});
+document.addEventListener('input',function(e){
+  if(e.target.id==='w-name')F.name=e.target.value;
+  if(e.target.id==='w-num'){var v=e.target.value.replace(/[^0-9.]/g,'').replace(/(\..*)\./g,'$1');if(v!==e.target.value)e.target.value=v;F.num=v;}
+});
+document.addEventListener('submit',function(e){
+  if(e.target.id!=='w27f')return;e.preventDefault();
+  if(busy)return;
+  var name=F.name.replace(/\s+/g,' ').trim();
+  if(!name){toast('이름을 넣어 주세요');document.getElementById('w-name').focus();return;}
+  if(!/^\d{1,2}(\.\d)?$/.test(F.num)){toast('핸디 숫자를 넣어 주세요 (예: 14.1)');document.getElementById('w-num').focus();return;}
+  var handi=Number(F.num)*(F.sign==='-'?-1:1);
+  toast('접수 중…');
+  post({op:'join',name:name,gender:F.gender,handi:handi}).then(function(x){
+    if(x.s===200){toast(name+' 님 접수됐어요 ('+gName(F.gender)+' · '+fmtHandi(handi)+')');F.name='';F.num='';document.getElementById('w-name').value='';document.getElementById('w-num').value='';}
+    else toast(x.j.error||'접수하지 못했어요. 잠시 후 다시 해 주세요');
+  });
+});
+
+window.W27={render:render};
+})();
