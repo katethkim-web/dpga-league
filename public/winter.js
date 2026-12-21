@@ -74,7 +74,7 @@ function winterHtml(){
         '</div><input id="w-num" type="text" inputmode="decimal" placeholder="예) 14.1" value="'+esc(F.num)+'" aria-label="핸디 숫자"></div></div>'+
       '<button class="btn main full" type="submit">접수하기</button>'+
     '</form><p class="bnote">인원은 2의 배수로 커트합니다</p></section>'+
-    '<section><div class="sec-h"><h2>접수 명단</h2><button class="linkb" id="w-admin" type="button">'+(adminOpen?'관리 닫기':'관리')+'</button></div>'+
+    '<section><div class="sec-h"><h2>접수 명단</h2><span class="hbtns"><button class="copyb" id="w-xlsx" type="button">엑셀로 내려받기</button><button class="linkb" id="w-admin" type="button">'+(adminOpen?'관리 닫기':'관리')+'</button></span></div>'+
     (adminOpen&&!getPin()?'<label class="pinl">입력 PIN (접수 취소용)<input id="w-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="숫자 4자리"></label>':'')+
     '<div id="w27-list" class="w27list">'+listHtml()+'</div></section></div>';
 }
@@ -107,6 +107,7 @@ document.addEventListener('click',function(e){
   if(!document.getElementById('w27f')&&!t.closest('#w-admin'))return;
   var gb=t.closest('[data-g]');if(gb){F.gender=gb.dataset.g;document.querySelectorAll('[data-g]').forEach(function(b){var on=b===gb;b.classList.toggle('on',on);b.setAttribute('aria-checked',on);});return;}
   var sb=t.closest('[data-s]');if(sb){F.sign=sb.dataset.s;document.querySelectorAll('[data-s]').forEach(function(b){var on=b===sb;b.classList.toggle('on',on);b.setAttribute('aria-checked',on);});return;}
+  if(t.id==='w-xlsx'){downloadXlsx();return;}
   if(t.id==='copy-acc'){
     var fallback=function(){toast('계좌번호: '+ACCOUNT+' ('+BANK+' '+HOLDER+')');};
     try{navigator.clipboard.writeText(ACCOUNT).then(function(){toast('계좌번호를 복사했어요 · '+BANK+' '+HOLDER);},fallback);}catch(_){fallback();}
@@ -141,6 +142,37 @@ document.addEventListener('submit',function(e){
     else toast(x.j.error||'접수하지 못했어요. 잠시 후 다시 해 주세요');
   });
 });
+
+/* 엑셀 내려받기: SheetJS(public/vendor)를 처음 누를 때만 불러와 .xlsx 를 만든다. 시트 = 접수 명단, 팀 매칭 */
+function loadXlsx(){
+  if(window.XLSX)return Promise.resolve(window.XLSX);
+  return new Promise(function(ok,no){var sc=document.createElement('script');sc.src='/vendor/xlsx-0.18.5.full.min.js';sc.onload=function(){ok(window.XLSX);};sc.onerror=no;document.head.appendChild(sc);});
+}
+function downloadXlsx(){
+  if(!E.entries.length){toast('아직 접수한 사람이 없어요');return;}
+  toast('엑셀 파일을 만드는 중…');
+  loadXlsx().then(function(X){
+    var HF='+0.0;-0.0;0.0', TF='+0.00;-0.00;0.00';
+    var rows=[['번호','이름','성별','G핸디','접수 시각']].concat(E.entries.map(function(e,i){return [i+1,e.name,gName(e.gender),Number(e.handi),fmtAt(e.created_at)];}));
+    var ws1=X.utils.aoa_to_sheet(rows);
+    for(var r=1;r<rows.length;r++){var c=ws1[X.utils.encode_cell({r:r,c:3})];if(c)c.z=HF;}
+    ws1['!cols']=[{wch:6},{wch:12},{wch:6},{wch:8},{wch:18}];
+    var tm=teams(),trows=[['팀','선수1','핸디1','선수2','핸디2','팀 핸디']];
+    ['M','F'].forEach(function(g){
+      tm[g].teams.forEach(function(p,i){trows.push([gName(g)+(i+1),p[0].name,Number(p[0].handi),p[1].name,Number(p[1].handi),teamHandi(p)]);});
+      if(tm[g].wait)trows.push([gName(g)+' 짝 대기',tm[g].wait.name,Number(tm[g].wait.handi),'','','']);
+    });
+    var ws2=X.utils.aoa_to_sheet(trows);
+    for(var t=1;t<trows.length;t++){[2,4].forEach(function(ci){var c=ws2[X.utils.encode_cell({r:t,c:ci})];if(c&&c.t==='n')c.z=HF;});var c5=ws2[X.utils.encode_cell({r:t,c:5})];if(c5&&c5.t==='n')c5.z=TF;}
+    ws2['!cols']=[{wch:10},{wch:12},{wch:8},{wch:12},{wch:8},{wch:9}];
+    var wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws1,'접수 명단');X.utils.book_append_sheet(wb,ws2,'팀 매칭');
+    var d=new Date(),stamp=d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'_'+pad(d.getHours())+pad(d.getMinutes());
+    var blob=new Blob([X.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='DPGA_2027_winter_entries_'+stamp+'.xlsx'; /* ASCII name: some browsers drop non-ASCII download names */
+    document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},4000);
+    toast('엑셀 파일을 내려받았어요 ('+E.entries.length+'명)');
+  }).catch(function(){toast('엑셀 파일을 만들지 못했어요. 잠시 후 다시 해 주세요');});
+}
 
 window.W27={render:render};
 })();
