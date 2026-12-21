@@ -17,9 +17,9 @@ function toast(msg){var t=document.querySelector('.toast');if(t)t.remove();t=doc
 
 /* 팀 매칭(예정): 성별마다 핸디 순으로 줄 세우고 맨 위+맨 아래, 그다음 위+그다음 아래 …
    홀수면 그 성별에서 가장 늦게 접수한 사람은 짝이 없어 대기. */
-/* 팀 핸디 = 두 사람 핸디의 평균. 반올림하지 않고 그대로(소수 둘째 자리까지) 보여 줌 */
+/* 팀 핸디 = 두 사람 핸디의 평균, 항상 소수 둘째 자리까지 표시 */
 function teamHandi(p){return Math.round((Number(p[0].handi)+Number(p[1].handi))*50)/100;}
-function fmtTeam(h){var a=Math.abs(h),t=(Math.round(a*100)%10)?a.toFixed(2):a.toFixed(1);return (h>0?"+":h<0?"-":"")+t;}
+function fmtTeam(h){return (h>0?"+":h<0?"-":"")+Math.abs(h).toFixed(2);} /* always two decimals, e.g. -2.00 */
 function teams(){
   var out={M:{teams:[],wait:null},F:{teams:[],wait:null}};
   ['M','F'].forEach(function(g){
