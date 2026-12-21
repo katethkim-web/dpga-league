@@ -3,7 +3,7 @@
 (function(){
 'use strict';
 var ACCOUNT='351-0536-1100-33', BANK='농협', HOLDER='이명운', FEE='5만원';
-var E={entries:[],loaded:false,err:''}, timer=null, busy=false, adminOpen=false;
+var E={entries:[],counts:null,unlocked:false,loaded:false,err:''}, timer=null, busy=false;
 var F={name:'',gender:'M',sign:'-',num:''}; // form state survives list refreshes
 
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
@@ -39,13 +39,23 @@ function homeHtml(){
     '</div></div>';
 }
 
+function countsLine(){
+  var c=E.unlocked?{count:E.entries.length,m:E.entries.filter(function(e){return e.gender==='M';}).length}:E.counts;
+  if(!c)return '';
+  var m=c.m, f=c.count-c.m;
+  return '<p class="sub" style="margin:0">총 '+c.count+'명 · 남 '+m+' · 여 '+f+'</p>';
+}
+/* 명단·팀 매칭·엑셀은 입력 PIN을 넣은 사람만. 나머지는 접수 인원만 본다 */
 function listHtml(){
-  if(!E.loaded)return '<p class="empty">'+(E.err?esc(E.err):'접수 명단을 불러오는 중…')+'</p>';
-  if(!E.entries.length)return '<p class="empty">아직 접수한 사람이 없어요. 첫 번째로 접수해 주세요.</p>';
-  var m=E.entries.filter(function(e){return e.gender==='M';}).length, f=E.entries.length-m;
+  if(!E.unlocked){
+    return (E.err?'<p class="empty">'+esc(E.err)+'</p>':countsLine())+
+      '<div class="lockbox"><p class="bnote" style="margin:0">명단·팀 매칭·엑셀은 관리자만 볼 수 있어요</p>'+
+      '<div class="hrow2"><input id="w-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="입력 PIN" aria-label="입력 PIN"><button class="btn ghost" id="w-unlock" type="button">명단 보기</button></div></div>';
+  }
+  if(!E.entries.length)return '<p class="empty">아직 접수한 사람이 없어요.</p>';
   var rows=E.entries.map(function(e,i){
     return '<tr><td class="no">'+(i+1)+'</td><td class="nm">'+esc(e.name)+'</td><td>'+gName(e.gender)+'</td><td class="hd">'+fmtHandi(e.handi)+'</td><td class="at">'+fmtAt(e.created_at)+'</td>'+
-      (adminOpen?'<td><button class="btn danger xs" data-del="'+esc(e.id)+'">취소</button></td>':'')+'</tr>';
+      '<td><button class="btn danger xs" data-del="'+esc(e.id)+'">취소</button></td></tr>';
   }).join('');
   var tm=teams();
   function teamList(g){
@@ -55,9 +65,12 @@ function listHtml(){
       return '<div class="tm2"><span class="tno">'+gName(g)+(i+1)+'</span><span>'+esc(p[0].name)+' <small>'+fmtHandi(p[0].handi)+'</small></span><span class="x">+</span><span>'+esc(p[1].name)+' <small>'+fmtHandi(p[1].handi)+'</small></span><span class="th">팀 핸디 <b>'+fmtTeam(teamHandi(p))+'</b></span></div>';
     }).join('')+(t.wait?'<p class="bnote">짝 대기: '+esc(t.wait.name)+' ('+fmtHandi(t.wait.handi)+')</p>':'')+'</div>';
   }
-  return '<p class="sub" style="margin:0">총 '+E.entries.length+'명 · 남 '+m+' · 여 '+f+'</p>'+
-    '<div class="tblwrap"><table class="etbl"><thead><tr><th>#</th><th>이름</th><th>성별</th><th>핸디</th><th>접수 시각</th>'+(adminOpen?'<th></th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table></div>'+
+  return countsLine()+
+    '<div class="tblwrap"><table class="etbl"><thead><tr><th>#</th><th>이름</th><th>성별</th><th>핸디</th><th>접수 시각</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
     '<section class="teams"><div class="sec-h"><h2>팀 매칭 (예정)</h2></div>'+teamList('M')+teamList('F')+'</section>';
+}
+function headBtns(){
+  return E.unlocked?'<span class="hbtns"><button class="copyb" id="w-xlsx" type="button">엑셀로 내려받기</button><button class="linkb" id="w-lock" type="button">닫기</button></span>':'';
 }
 
 function winterHtml(){
@@ -74,22 +87,36 @@ function winterHtml(){
         '</div><input id="w-num" type="text" inputmode="decimal" placeholder="예) 14.1" value="'+esc(F.num)+'" aria-label="핸디 숫자"></div></div>'+
       '<button class="btn main full" type="submit">접수하기</button>'+
     '</form><p class="bnote">인원은 2의 배수로 커트합니다</p></section>'+
-    '<section><div class="sec-h"><h2>접수 명단</h2><span class="hbtns"><button class="copyb" id="w-xlsx" type="button">엑셀로 내려받기</button><button class="linkb" id="w-admin" type="button">'+(adminOpen?'관리 닫기':'관리')+'</button></span></div>'+
-    (adminOpen&&!getPin()?'<label class="pinl">입력 PIN (접수 취소용)<input id="w-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="숫자 4자리"></label>':'')+
+    '<section><div class="sec-h" id="w27-head"><h2>접수 명단</h2>'+headBtns()+'</div>'+
     '<div id="w27-list" class="w27list">'+listHtml()+'</div></section></div>';
 }
 
-function refreshList(){var el=document.getElementById('w27-list');if(el)el.innerHTML=listHtml();}
+function refreshList(){
+  var el=document.getElementById('w27-list'),pinEl=document.getElementById('w-pin'),typed=pinEl?pinEl.value:'';
+  if(el)el.innerHTML=listHtml();
+  var h=document.getElementById('w27-head');if(h)h.innerHTML='<h2>접수 명단</h2>'+headBtns();
+  var np=document.getElementById('w-pin');if(np&&typed)np.value=typed; /* keep a PIN being typed across refreshes */
+}
+function unlock(pin,quiet){
+  return post({op:'list',pin:pin}).then(function(x){
+    if(x.s===200){setPin(pin);E.unlocked=true;E.err='';refreshList();return true;}
+    if(x.s===401)setPin('');
+    E.unlocked=false;refreshList();
+    if(!quiet)toast(x.j.error||'명단을 불러오지 못했어요');
+    return false;
+  });
+}
 function load(){
+  if(E.unlocked)return unlock(getPin(),true);
   return fetch('/api/w27',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json();})
-    .then(function(j){E.entries=j.entries||[];E.loaded=true;E.err='';refreshList();})
-    .catch(function(){E.err='명단을 불러오지 못했어요. 잠시 후 새로고침해 주세요.';refreshList();});
+    .then(function(j){E.counts=j;E.loaded=true;E.err='';refreshList();})
+    .catch(function(){E.err='접수 현황을 불러오지 못했어요. 잠시 후 새로고침해 주세요.';refreshList();});
 }
 function post(body){
   busy=true;
   return fetch('/api/w27',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)})
     .then(function(r){return r.json().catch(function(){return {};}).then(function(j){return {s:r.status,j:j};});})
-    .then(function(x){busy=false;if(x.s===200&&x.j.entries){E.entries=x.j.entries;E.loaded=true;refreshList();}return x;})
+    .then(function(x){busy=false;if(x.s===200&&x.j.entries){E.entries=x.j.entries;E.loaded=true;}if(x.s===200&&x.j.counts){E.counts=x.j.counts;}return x;})
     .catch(function(){busy=false;return {s:0,j:{error:'인터넷 연결을 확인해 주세요'}};});
 }
 
@@ -97,14 +124,14 @@ function render(app,view){
   clearInterval(timer);timer=null;
   if(view==='winter'){
     app.innerHTML=winterHtml();
-    load();
+    if(getPin()&&!E.unlocked)unlock(getPin(),true).then(function(ok){if(!ok)load();}); else load();
     timer=setInterval(function(){if(!document.hidden&&!busy)load();},20000);
   } else app.innerHTML=homeHtml();
 }
 
 document.addEventListener('click',function(e){
   var t=e.target;
-  if(!document.getElementById('w27f')&&!t.closest('#w-admin'))return;
+  if(!document.getElementById('w27f'))return;
   var gb=t.closest('[data-g]');if(gb){F.gender=gb.dataset.g;document.querySelectorAll('[data-g]').forEach(function(b){var on=b===gb;b.classList.toggle('on',on);b.setAttribute('aria-checked',on);});return;}
   var sb=t.closest('[data-s]');if(sb){F.sign=sb.dataset.s;document.querySelectorAll('[data-s]').forEach(function(b){var on=b===sb;b.classList.toggle('on',on);b.setAttribute('aria-checked',on);});return;}
   if(t.id==='w-xlsx'){downloadXlsx();return;}
@@ -113,18 +140,19 @@ document.addEventListener('click',function(e){
     try{navigator.clipboard.writeText(ACCOUNT).then(function(){toast('계좌번호를 복사했어요 · '+BANK+' '+HOLDER);},fallback);}catch(_){fallback();}
     return;
   }
-  if(t.id==='w-admin'){adminOpen=!adminOpen;var app=document.getElementById('app');app.innerHTML=winterHtml();return;}
+  if(t.id==='w-unlock'){var pe=document.getElementById('w-pin'),pv=pe?pe.value.trim():'';if(!/^\d{4,8}$/.test(pv)){toast('입력 PIN을 넣어 주세요');if(pe)pe.focus();return;}unlock(pv);return;}
+  if(t.id==='w-lock'){E.unlocked=false;E.entries=[];setPin('');load();toast('명단을 닫았어요 (이 기기의 PIN도 지웠어요)');return;}
   var del=t.closest('[data-del]');
   if(del){
     var pin=getPin();
-    if(!pin){var pe=document.getElementById('w-pin');pin=pe?pe.value.trim():'';if(!/^\d{4,8}$/.test(pin)){toast('입력 PIN을 넣어 주세요');if(pe)pe.focus();return;}}
     if(del.dataset.armed!=='1'){del.dataset.armed='1';del.textContent='한 번 더';return;}
     post({op:'remove',id:del.dataset.del,pin:pin}).then(function(x){
-      if(x.s===200){setPin(pin);toast('접수를 취소했어요');}
-      else{if(x.s===401)setPin('');toast(x.j.error||'취소하지 못했어요');refreshList();}
+      if(x.s===200){refreshList();toast('접수를 취소했어요');}
+      else{if(x.s===401){setPin('');E.unlocked=false;}toast(x.j.error||'취소하지 못했어요');refreshList();}
     });
   }
 });
+document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.id==='w-pin'){e.preventDefault();var b=document.getElementById('w-unlock');if(b)b.click();}});
 document.addEventListener('input',function(e){
   if(e.target.id==='w-name')F.name=e.target.value;
   if(e.target.id==='w-num'){var v=e.target.value.replace(/[^0-9.]/g,'').replace(/(\..*)\./g,'$1');if(v!==e.target.value)e.target.value=v;F.num=v;}
@@ -138,7 +166,7 @@ document.addEventListener('submit',function(e){
   var handi=Number(F.num)*(F.sign==='-'?-1:1);
   toast('접수 중…');
   post({op:'join',name:name,gender:F.gender,handi:handi}).then(function(x){
-    if(x.s===200){toast(name+' 님 접수됐어요 ('+gName(F.gender)+' · '+fmtHandi(handi)+')');F.name='';F.num='';document.getElementById('w-name').value='';document.getElementById('w-num').value='';}
+    if(x.s===200){if(E.unlocked)load();else refreshList();toast(name+' 님 접수됐어요 ('+gName(F.gender)+' · '+fmtHandi(handi)+')');F.name='';F.num='';document.getElementById('w-name').value='';document.getElementById('w-num').value='';}
     else toast(x.j.error||'접수하지 못했어요. 잠시 후 다시 해 주세요');
   });
 });
@@ -149,6 +177,7 @@ function loadXlsx(){
   return new Promise(function(ok,no){var sc=document.createElement('script');sc.src='/vendor/xlsx-0.18.5.full.min.js';sc.onload=function(){ok(window.XLSX);};sc.onerror=no;document.head.appendChild(sc);});
 }
 function downloadXlsx(){
+  if(!E.unlocked){toast('입력 PIN을 넣고 명단을 먼저 열어 주세요');return;}
   if(!E.entries.length){toast('아직 접수한 사람이 없어요');return;}
   toast('엑셀 파일을 만드는 중…');
   loadXlsx().then(function(X){
