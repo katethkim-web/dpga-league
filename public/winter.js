@@ -53,18 +53,18 @@ function listHtml(){
     if(!t.teams.length&&!t.wait)return '';
     return '<div class="tgroup"><h3>'+gName(g)+'자 팀</h3>'+t.teams.map(function(p,i){
       return '<div class="tm2"><span class="tno">'+gName(g)+(i+1)+'</span><span>'+esc(p[0].name)+' <small>'+fmtHandi(p[0].handi)+'</small></span><span class="x">+</span><span>'+esc(p[1].name)+' <small>'+fmtHandi(p[1].handi)+'</small></span><span class="th">팀 핸디 <b>'+fmtTeam(teamHandi(p))+'</b></span></div>';
-    }).join('')+(t.wait?'<p class="bnote">짝 대기: '+esc(t.wait.name)+' ('+fmtHandi(t.wait.handi)+') · 같은 성별 1명이 더 접수하면 팀이 돼요</p>':'')+'</div>';
+    }).join('')+(t.wait?'<p class="bnote">짝 대기: '+esc(t.wait.name)+' ('+fmtHandi(t.wait.handi)+')</p>':'')+'</div>';
   }
   return '<p class="sub" style="margin:0">총 '+E.entries.length+'명 · 남 '+m+' · 여 '+f+'</p>'+
     '<div class="tblwrap"><table class="etbl"><thead><tr><th>#</th><th>이름</th><th>성별</th><th>핸디</th><th>접수 시각</th>'+(adminOpen?'<th></th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table></div>'+
-    '<section class="teams"><div class="sec-h"><h2>팀 매칭 (예정)</h2></div><p class="bnote">동성끼리, 핸디 순으로 최상위+최하위, 그다음+그다음으로 묶어요</p>'+teamList('M')+teamList('F')+'</section>';
+    '<section class="teams"><div class="sec-h"><h2>팀 매칭 (예정)</h2></div>'+teamList('M')+teamList('F')+'</section>';
 }
 
 function winterHtml(){
   return '<div class="wrap"><a class="back" href="#">‹ 대회 선택</a>'+
-    '<div class="head"><div><h1>D-PGA 2027 겨울 스크린대회</h1><p class="sub">2:2 포썸 스트로크 · 대전 구암오늘 골프존 · DPGA 정회원 누구나</p></div></div>'+
+    '<div class="head"><div><h1>D-PGA 2027 겨울 스크린대회</h1><p class="sub">2:2 포썸 스트로크</p></div></div>'+
     '<section><div class="sec-h"><h2>참가 접수</h2></div>'+
-    '<div class="fee"><span>참가비 <b>'+FEE+'</b> · '+BANK+' '+ACCOUNT+' '+HOLDER+'</span><button class="copyb" id="copy-acc" type="button">계좌 복사</button></div>'+
+    '<div class="fee"><span>참가비 <b>'+FEE+'</b> · '+BANK+' '+ACCOUNT+' '+HOLDER+'</span><button class="copyb" id="copy-acc" type="button" aria-label="계좌번호 복사">복사</button></div>'+
     '<form class="add" id="w27f" novalidate>'+
       '<label class="full">이름<input id="w-name" type="text" maxlength="20" autocomplete="name" placeholder="예) 이명운" value="'+esc(F.name)+'"></label>'+
       '<div class="full fld"><span class="lbl">성별</span><div class="seg" role="radiogroup" aria-label="성별">'+
