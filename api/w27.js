@@ -2,9 +2,9 @@ const crypto = require('crypto');
 const { sb } = require('../lib/db');
 
 // 2027 겨울 스크린대회 접수
-// GET  /api/w27                          → 접수 인원만 {count, m} (누구나). 명단은 내주지 않음
-// POST /api/w27 {op:'join', name, gender:'M'|'F', handi} → 접수 (누구나, PIN 없음), 인원만 돌려줌
-// POST /api/w27 {op:'list', pin}         → 접수 명단 (입력 PIN 필요)
+// GET  /api/w27                          → 접수 명단 (누구나)
+// POST /api/w27 {op:'join', name, gender:'M'|'F', handi} → 접수 (누구나, PIN 없음)
+// POST /api/w27 {op:'list', pin}         → 접수 명단 + PIN 확인 (관리자 보기: 팀 매칭·엑셀·취소)
 // POST /api/w27 {op:'remove', id, pin}   → 접수 취소 (입력 PIN 필요)
 
 const MAX_FAILS = 5;
@@ -21,10 +21,6 @@ function samePin(a, b) {
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
 const list = () => sb('w27_entries?select=id,name,gender,handi,created_at&order=created_at.asc');
-async function counts() {
-  const rows = await sb('w27_entries?select=gender');
-  return { count: rows.length, m: rows.filter((r) => r.gender === 'M').length };
-}
 
 // Same PIN and lockout as the rest of the site. Returns null when the PIN is good, otherwise [status, message].
 async function checkPin(req, pin) {
@@ -45,7 +41,7 @@ async function checkPin(req, pin) {
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   try {
-    if (req.method === 'GET') return res.status(200).json(await counts());
+    if (req.method === 'GET') return res.status(200).json({ entries: await list() });
     if (req.method !== 'POST') return res.status(405).json({ error: 'GET·POST만 됩니다' });
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
 
@@ -64,7 +60,7 @@ module.exports = async (req, res) => {
       if (dup.length) return res.status(409).json({ error: `${name} 님은 이미 접수돼 있어요` });
       const id = 'e' + Date.now().toString(36) + crypto.randomBytes(2).toString('hex');
       await sb('w27_entries', { method: 'POST', body: { id, name, gender, handi: Math.round(handi * 10) / 10, ip_hash: ipHash } });
-      return res.status(200).json({ counts: await counts() });
+      return res.status(200).json({ entries: await list() });
     }
 
     if (body.op === 'list' || body.op === 'remove') {

@@ -39,23 +39,25 @@ function homeHtml(){
 }
 
 function countsLine(){
-  var c=E.unlocked?{count:E.entries.length,m:E.entries.filter(function(e){return e.gender==='M';}).length}:E.counts;
-  if(!c)return '';
+  if(!E.loaded)return '';
+  var c={count:E.entries.length,m:E.entries.filter(function(e){return e.gender==='M';}).length};
   var m=c.m, f=c.count-c.m;
   return '<p class="sub" style="margin:0">총 '+c.count+'명 · 남 '+m+' · 여 '+f+'</p>';
 }
-/* 명단·팀 매칭·엑셀은 입력 PIN을 넣은 사람만. 나머지는 접수 인원만 본다 */
+/* 접수 명단은 누구나 본다. 팀 매칭·엑셀·접수 취소는 입력 PIN을 넣은 사람만 */
+function lockBox(){
+  return '<div class="lockbox"><p class="bnote" style="margin:0">팀 매칭·엑셀·접수 취소는 관리자만 볼 수 있어요</p>'+
+    '<div class="hrow2"><input id="w-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="입력 PIN" aria-label="입력 PIN"><button class="btn ghost" id="w-unlock" type="button">관리자 보기</button></div></div>';
+}
 function listHtml(){
-  if(!E.unlocked){
-    return (E.err?'<p class="empty">'+esc(E.err)+'</p>':countsLine())+
-      '<div class="lockbox"><p class="bnote" style="margin:0">명단·팀 매칭·엑셀은 관리자만 볼 수 있어요</p>'+
-      '<div class="hrow2"><input id="w-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="입력 PIN" aria-label="입력 PIN"><button class="btn ghost" id="w-unlock" type="button">명단 보기</button></div></div>';
-  }
-  if(!E.entries.length)return '<p class="empty">아직 접수한 사람이 없어요.</p>';
+  if(!E.loaded)return '<p class="empty">'+(E.err?esc(E.err):'접수 명단을 불러오는 중…')+'</p>';
+  if(!E.entries.length)return '<p class="empty">아직 접수한 사람이 없어요. 첫 번째로 접수해 주세요.</p>'+(E.unlocked?'':lockBox());
   var rows=E.entries.map(function(e,i){
     return '<tr><td class="no">'+(i+1)+'</td><td class="nm">'+esc(e.name)+'</td><td>'+gName(e.gender)+'</td><td class="hd">'+fmtHandi(e.handi)+'</td><td class="at">'+fmtAt(e.created_at)+'</td>'+
-      '<td><button class="btn danger xs" data-del="'+esc(e.id)+'">취소</button></td></tr>';
+      (E.unlocked?'<td><button class="btn danger xs" data-del="'+esc(e.id)+'">취소</button></td>':'')+'</tr>';
   }).join('');
+  var table='<div class="tblwrap"><table class="etbl"><thead><tr><th>#</th><th>이름</th><th>성별</th><th>핸디</th><th>접수 시각</th>'+(E.unlocked?'<th></th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
+  if(!E.unlocked)return countsLine()+table+lockBox();
   var tm=teams();
   function teamList(g){
     var t=tm[g];
@@ -64,8 +66,7 @@ function listHtml(){
       return '<div class="tm2"><span class="tno">'+gName(g)+(i+1)+'</span><span>'+esc(p[0].name)+' <small>'+fmtHandi(p[0].handi)+'</small></span><span class="x">+</span><span>'+esc(p[1].name)+' <small>'+fmtHandi(p[1].handi)+'</small></span><span class="th">팀 핸디 <b>'+fmtTeam(teamHandi(p))+'</b></span></div>';
     }).join('')+(t.wait?'<p class="bnote">짝 대기: '+esc(t.wait.name)+' ('+fmtHandi(t.wait.handi)+')</p>':'')+'</div>';
   }
-  return countsLine()+
-    '<div class="tblwrap"><table class="etbl"><thead><tr><th>#</th><th>이름</th><th>성별</th><th>핸디</th><th>접수 시각</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+  return countsLine()+table+
     '<section class="teams"><div class="sec-h"><h2>팀 매칭 (예정)</h2></div>'+teamList('M')+teamList('F')+'</section>';
 }
 function headBtns(){
@@ -106,10 +107,9 @@ function unlock(pin,quiet){
   });
 }
 function load(){
-  if(E.unlocked)return unlock(getPin(),true);
   return fetch('/api/w27',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json();})
-    .then(function(j){E.counts=j;E.loaded=true;E.err='';refreshList();})
-    .catch(function(){E.err='접수 현황을 불러오지 못했어요. 잠시 후 새로고침해 주세요.';refreshList();});
+    .then(function(j){E.entries=j.entries||[];E.loaded=true;E.err='';refreshList();})
+    .catch(function(){E.err='접수 명단을 불러오지 못했어요. 잠시 후 새로고침해 주세요.';refreshList();});
 }
 function post(body){
   busy=true;
@@ -123,7 +123,7 @@ function render(app,view){
   clearInterval(timer);timer=null;
   if(view==='winter'){
     app.innerHTML=winterHtml();
-    if(getPin()&&!E.unlocked)unlock(getPin(),true).then(function(ok){if(!ok)load();}); else load();
+    load(); if(getPin()&&!E.unlocked)unlock(getPin(),true);
     timer=setInterval(function(){if(!document.hidden&&!busy)load();},20000);
   } else app.innerHTML=homeHtml();
 }
@@ -140,7 +140,7 @@ document.addEventListener('click',function(e){
     return;
   }
   if(t.id==='w-unlock'){var pe=document.getElementById('w-pin'),pv=pe?pe.value.trim():'';if(!/^\d{4,8}$/.test(pv)){toast('입력 PIN을 넣어 주세요');if(pe)pe.focus();return;}unlock(pv);return;}
-  if(t.id==='w-lock'){E.unlocked=false;E.entries=[];setPin('');load();toast('명단을 닫았어요 (이 기기의 PIN도 지웠어요)');return;}
+  if(t.id==='w-lock'){E.unlocked=false;setPin('');refreshList();toast('관리자 보기를 닫았어요 (이 기기의 PIN도 지웠어요)');return;}
   var del=t.closest('[data-del]');
   if(del){
     var pin=getPin();
@@ -165,7 +165,7 @@ document.addEventListener('submit',function(e){
   var handi=Number(F.num)*(F.sign==='-'?-1:1);
   toast('접수 중…');
   post({op:'join',name:name,gender:F.gender,handi:handi}).then(function(x){
-    if(x.s===200){if(E.unlocked)load();else refreshList();toast(name+' 님 접수됐어요 ('+gName(F.gender)+' · '+fmtHandi(handi)+')');F.name='';F.num='';document.getElementById('w-name').value='';document.getElementById('w-num').value='';}
+    if(x.s===200){load();toast(name+' 님 접수됐어요 ('+gName(F.gender)+' · '+fmtHandi(handi)+')');F.name='';F.num='';document.getElementById('w-name').value='';document.getElementById('w-num').value='';}
     else toast(x.j.error||'접수하지 못했어요. 잠시 후 다시 해 주세요');
   });
 });
@@ -176,7 +176,7 @@ function loadXlsx(){
   return new Promise(function(ok,no){var sc=document.createElement('script');sc.src='/vendor/xlsx-0.18.5.full.min.js';sc.onload=function(){ok(window.XLSX);};sc.onerror=no;document.head.appendChild(sc);});
 }
 function downloadXlsx(){
-  if(!E.unlocked){toast('입력 PIN을 넣고 명단을 먼저 열어 주세요');return;}
+  if(!E.unlocked){toast('입력 PIN을 넣고 관리자 보기를 먼저 눌러 주세요');return;}
   if(!E.entries.length){toast('아직 접수한 사람이 없어요');return;}
   toast('엑셀 파일을 만드는 중…');
   loadXlsx().then(function(X){
