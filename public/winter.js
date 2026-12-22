@@ -44,9 +44,9 @@ function countsLine(){
   var m=c.m, f=c.count-c.m;
   return '<p class="sub" style="margin:0">총 '+c.count+'명 · 남 '+m+' · 여 '+f+'</p>';
 }
-/* 접수 명단은 누구나 본다. 팀 매칭·엑셀·접수 취소는 입력 PIN을 넣은 사람만 */
+/* 접수 명단·팀 매칭은 누구나 본다. 엑셀·접수 취소는 입력 PIN을 넣은 사람만 */
 function lockBox(){
-  return '<div class="lockbox"><p class="bnote" style="margin:0">팀 매칭·엑셀·접수 취소는 관리자만 볼 수 있어요</p>'+
+  return '<div class="lockbox"><p class="bnote" style="margin:0">엑셀 내려받기·접수 취소는 관리자만 할 수 있어요</p>'+
     '<div class="hrow2"><input id="w-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="입력 PIN" aria-label="입력 PIN"><button class="btn ghost" id="w-unlock" type="button">관리자 보기</button></div></div>';
 }
 function listHtml(){
@@ -57,7 +57,6 @@ function listHtml(){
       (E.unlocked?'<td><button class="btn danger xs" data-del="'+esc(e.id)+'">취소</button></td>':'')+'</tr>';
   }).join('');
   var table='<div class="tblwrap"><table class="etbl"><thead><tr><th>#</th><th>이름</th><th>성별</th><th>핸디</th><th>접수 시각</th>'+(E.unlocked?'<th></th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
-  if(!E.unlocked)return countsLine()+table+lockBox();
   var tm=teams();
   function teamList(g){
     var t=tm[g];
@@ -67,7 +66,7 @@ function listHtml(){
     }).join('')+(t.wait?'<p class="bnote">짝 대기: '+esc(t.wait.name)+' ('+fmtHandi(t.wait.handi)+')</p>':'')+'</div>';
   }
   return countsLine()+table+
-    '<section class="teams"><div class="sec-h"><h2>팀 매칭 (예정)</h2></div>'+teamList('M')+teamList('F')+'</section>';
+    '<section class="teams"><div class="sec-h"><h2>팀 매칭 (예정)</h2></div>'+teamList('M')+teamList('F')+'</section>'+(E.unlocked?'':lockBox());
 }
 function headBtns(){
   return E.unlocked?'<span class="hbtns"><button class="copyb" id="w-xlsx" type="button">엑셀로 내려받기</button><button class="linkb" id="w-lock" type="button">닫기</button></span>':'';
