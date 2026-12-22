@@ -17,9 +17,8 @@ function toast(msg){var t=document.querySelector('.toast');if(t)t.remove();t=doc
 
 /* 팀 매칭(예정): 성별마다 핸디 순으로 줄 세우고 맨 위+맨 아래, 그다음 위+그다음 아래 …
    홀수면 그 성별에서 가장 늦게 접수한 사람은 짝이 없어 대기. */
-/* 팀 핸디 = 두 사람 핸디의 평균, 항상 소수 둘째 자리까지 표시 */
-function teamHandi(p){return Math.round((Number(p[0].handi)+Number(p[1].handi))*50)/100;}
-function fmtTeam(h){return (h>0?"+":h<0?"-":"")+Math.abs(h).toFixed(2);} /* always two decimals, e.g. -2.00 */
+function teamHandi(p){return Math.round((Number(p[0].handi)+Number(p[1].handi))*10)/10;} /* 팀 핸디 = 두 사람 핸디의 합 */
+function fmtTeam(h){return (h>0?"+":h<0?"-":"")+Math.abs(h).toFixed(1);} /* sum of one-decimal handicaps: one decimal, e.g. -2.1 */
 function teams(){
   var out={M:{teams:[],wait:null},F:{teams:[],wait:null}};
   ['M','F'].forEach(function(g){
@@ -181,7 +180,7 @@ function downloadXlsx(){
   if(!E.entries.length){toast('아직 접수한 사람이 없어요');return;}
   toast('엑셀 파일을 만드는 중…');
   loadXlsx().then(function(X){
-    var HF='+0.0;-0.0;0.0', TF='+0.00;-0.00;0.00';
+    var HF='+0.0;-0.0;0.0', TF='+0.0;-0.0;0.0';
     var rows=[['번호','이름','성별','G핸디','접수 시각']].concat(E.entries.map(function(e,i){return [i+1,e.name,gName(e.gender),Number(e.handi),fmtAt(e.created_at)];}));
     var ws1=X.utils.aoa_to_sheet(rows);
     for(var r=1;r<rows.length;r++){var c=ws1[X.utils.encode_cell({r:r,c:3})];if(c)c.z=HF;}
