@@ -146,6 +146,12 @@ td.w{color:var(--win)} td.l{color:var(--loss)} td.dr{color:var(--draw)}
 @media (prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(16px);opacity:.6}}}
 :root{color-scheme:light}
 body{margin:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+/* refresh button: top-right of the page (scrolls away with it), clear of the phone's notch */
+.reload{position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);right:max(16px,env(safe-area-inset-right,0px));z-index:5;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--turf);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.reload:active{transform:scale(.94)}
+.reload.spin svg{animation:rot .8s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+.wrap .head h1{padding-right:44px;word-break:keep-all}
 .err{margin:0;color:var(--loss);font-size:14px}
 .linkb{background:none;border:none;color:var(--turf);font:inherit;text-decoration:underline;cursor:pointer;padding:0}
 .teamedit{display:grid;grid-template-columns:1fr 1fr auto;gap:8px}
@@ -238,9 +244,11 @@ body{margin:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-a
 </style>
 </head>
 <body>
+<button class="reload" id="reload" type="button" aria-label="새로고침" title="새로고침"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<script>document.getElementById('reload').addEventListener('click',function(){this.classList.add('spin');location.reload();});</script>
 <div id="app"><div class="wrap"><div class="head"><h1>D-PGA 스크린대회 경기현황</h1><p class="sub">경기 일정을 불러오는 중…</p></div></div></div>
 <noscript>이 페이지는 자바스크립트가 켜져 있어야 보입니다.</noscript>
-<script src="/winter.js?v=1798043753"></script>
+<script src="/winter.js?v=1798043819"></script>
 <script src="/app.js?v=1798043581"></script>
 </body>
 </html>
