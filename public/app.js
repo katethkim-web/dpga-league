@@ -387,6 +387,7 @@ function send(body,okMsg){
 }
 
 document.addEventListener('click',function(e){
+  if(view()!=='fall')return; /* the winter page (winter.js) handles its own clicks */
   var t=e.target;
   var nav=t.closest('[data-nav]'); if(nav){var ms=monthsAvail();month=ms[Math.max(0,Math.min(ms.length-1,ms.indexOf(month)+(+nav.dataset.nav)))];render();return;}
   var row=t.closest('.chip,.row,.bm'); if(row){sheet(row.dataset.id);return;}
