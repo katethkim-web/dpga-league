@@ -17,6 +17,8 @@ function toast(msg){var t=document.querySelector('.toast');if(t)t.remove();t=doc
 
 /* 팀 매칭(예정): 성별마다 핸디 순으로 줄 세우고 맨 위+맨 아래, 그다음 위+그다음 아래 …
    홀수면 그 성별에서 가장 늦게 접수한 사람은 짝이 없어 대기. */
+function given(n){n=String(n).replace(/\s+/g,'');return n.length>=2?n.slice(1):n;}
+function teamTitle(p){return given(p[0].name)+given(p[1].name);}
 function teamHandi(p){return Math.round((Number(p[0].handi)+Number(p[1].handi))*10)/10;} /* 팀 핸디 = 두 사람 핸디의 합 */
 function fmtTeam(h){return (h>0?"+":h<0?"-":"")+Math.abs(h).toFixed(1);} /* sum of one-decimal handicaps: one decimal, e.g. -2.1 */
 /* 이번 대회(2027 겨울)에서만 미리 정해 둔 팀. 두 사람이 모두 같은 성별로 접수했을 때만 묶고, 나머지는 아래 규칙으로 짝을 짓는다 */
@@ -70,7 +72,7 @@ function listHtml(){
     var t=tm[g];
     if(!t.teams.length&&!t.wait)return '';
     return '<div class="tgroup"><h3>'+gName(g)+'자 팀</h3>'+t.teams.map(function(p,i){
-      return '<div class="tm2"><span class="tno">'+gName(g)+(i+1)+(p.fixed?' <em class="fx">고정</em>':'')+'</span><span>'+esc(p[0].name)+' <small>'+fmtHandi(p[0].handi)+'</small></span><span class="x">+</span><span>'+esc(p[1].name)+' <small>'+fmtHandi(p[1].handi)+'</small></span><span class="th">팀 핸디 <b>'+fmtTeam(teamHandi(p))+'</b></span></div>';
+      return '<div class="tm2"><span class="tno">'+gName(g)+(i+1)+(p.fixed?' <em class="fx">고정</em>':'')+'</span><b class="tt">'+esc(teamTitle(p))+'</b><span>'+esc(p[0].name)+' <small>'+fmtHandi(p[0].handi)+'</small></span><span class="x">+</span><span>'+esc(p[1].name)+' <small>'+fmtHandi(p[1].handi)+'</small></span><span class="th">팀 핸디 <b>'+fmtTeam(teamHandi(p))+'</b></span></div>';
     }).join('')+(t.wait?'<p class="bnote">짝 대기: '+esc(t.wait.name)+' ('+fmtHandi(t.wait.handi)+')</p>':'')+'</div>';
   }
   return countsLine()+table+
@@ -194,14 +196,14 @@ function downloadXlsx(){
     var ws1=X.utils.aoa_to_sheet(rows);
     for(var r=1;r<rows.length;r++){var c=ws1[X.utils.encode_cell({r:r,c:3})];if(c)c.z=HF;}
     ws1['!cols']=[{wch:6},{wch:12},{wch:6},{wch:8},{wch:18}];
-    var tm=teams(),trows=[['팀','선수1','핸디1','선수2','핸디2','팀 핸디']];
+    var tm=teams(),trows=[['팀','팀 이름','선수1','핸디1','선수2','핸디2','팀 핸디']];
     ['M','F'].forEach(function(g){
-      tm[g].teams.forEach(function(p,i){trows.push([gName(g)+(i+1)+(p.fixed?' (고정)':''),p[0].name,Number(p[0].handi),p[1].name,Number(p[1].handi),teamHandi(p)]);});
-      if(tm[g].wait)trows.push([gName(g)+' 짝 대기',tm[g].wait.name,Number(tm[g].wait.handi),'','','']);
+      tm[g].teams.forEach(function(p,i){trows.push([gName(g)+(i+1)+(p.fixed?' (고정)':''),teamTitle(p),p[0].name,Number(p[0].handi),p[1].name,Number(p[1].handi),teamHandi(p)]);});
+      if(tm[g].wait)trows.push([gName(g)+' 짝 대기','',tm[g].wait.name,Number(tm[g].wait.handi),'','','']);
     });
     var ws2=X.utils.aoa_to_sheet(trows);
-    for(var t=1;t<trows.length;t++){[2,4].forEach(function(ci){var c=ws2[X.utils.encode_cell({r:t,c:ci})];if(c&&c.t==='n')c.z=HF;});var c5=ws2[X.utils.encode_cell({r:t,c:5})];if(c5&&c5.t==='n')c5.z=TF;}
-    ws2['!cols']=[{wch:10},{wch:12},{wch:8},{wch:12},{wch:8},{wch:9}];
+    for(var t=1;t<trows.length;t++){[3,5].forEach(function(ci){var c=ws2[X.utils.encode_cell({r:t,c:ci})];if(c&&c.t==='n')c.z=HF;});var c5=ws2[X.utils.encode_cell({r:t,c:6})];if(c5&&c5.t==='n')c5.z=TF;}
+    ws2['!cols']=[{wch:10},{wch:10},{wch:12},{wch:8},{wch:12},{wch:8},{wch:9}];
     var wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws1,'접수 명단');X.utils.book_append_sheet(wb,ws2,'팀 매칭');
     var d=new Date(),stamp=d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'_'+pad(d.getHours())+pad(d.getMinutes());
     var blob=new Blob([X.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
@@ -222,7 +224,7 @@ function teamMap(){
   ['M','F'].forEach(function(g){tm[g].teams.forEach(function(p,i){var k=gName(g)+(i+1);map[k]={label:k,p:p,fixed:!!p.fixed};order.push(k);});});
   return {map:map,order:order};
 }
-function tName(k,map){var t=map[k];return t?k:k+'(팀 없음)';}
+function tName(k,map){var t=(map||teamMap().map)[k];return t?teamTitle(t.p):k+'(팀 없음)';}
 function tMembers(k,map){var t=map[k];return t?t.p[0].name+'·'+t.p[1].name:'';}
 function mWinner(m){return m.r==='A'?m.a:m.r==='B'?m.b:null;}
 function sortedM(){return (E.matches||[]).slice().sort(function(x,y){return (x.date+x.time).localeCompare(y.date+y.time);});}
@@ -253,7 +255,7 @@ function standingsHtml(){
   var st=standingsW();
   if(!st.rows.length)return '<p class="empty">팀이 만들어지면 순위표가 나와요</p>';
   return '<div class="tbl"><table><thead><tr><th>순위</th><th style="text-align:left;padding-left:6px">팀</th><th>승</th><th>무</th><th>패</th><th>승점</th></tr></thead><tbody>'+
-    st.rows.map(function(r){var t=st.map[r.k];return '<tr class="'+(r.rank===1&&(r.w+r.d+r.l)?'top':'')+'"><td class="rk">'+r.rank+'</td><td class="tm"><b>'+esc(r.k)+(t.fixed?' <em class="fx">고정</em>':'')+'</b><small>'+esc(tMembers(r.k,st.map))+' · 팀 핸디 '+fmtTeam(teamHandi(t.p))+'</small></td><td class="w">'+r.w+'</td><td class="dr">'+r.d+'</td><td class="l">'+r.l+'</td><td class="pt">'+r.pt+'</td></tr>';}).join('')+
+    st.rows.map(function(r){var t=st.map[r.k];return '<tr class="'+(r.rank===1&&(r.w+r.d+r.l)?'top':'')+'"><td class="rk">'+r.rank+'</td><td class="tm"><b>'+esc(teamTitle(t.p))+' <em class="fx">'+esc(r.k)+(t.fixed?' 고정':'')+'</em></b><small>'+esc(tMembers(r.k,st.map))+' · 팀 핸디 '+fmtTeam(teamHandi(t.p))+'</small></td><td class="w">'+r.w+'</td><td class="dr">'+r.d+'</td><td class="l">'+r.l+'</td><td class="pt">'+r.pt+'</td></tr>';}).join('')+
     '</tbody></table></div>';
 }
 function monthsW(){var set={'2027-01':1,'2027-02':1};(E.matches||[]).forEach(function(m){set[m.date.slice(0,7)]=1;});return Object.keys(set).sort();}
@@ -268,9 +270,10 @@ function calHtml(){
     h+='<div class="day'+(d.getMonth()!==mo-1?' out':'')+(ds===t?' today':'')+'"><span class="n">'+d.getDate()+'</span>';
     (byDate[ds]||[]).forEach(function(m){
       var w=mWinner(m),inner;
-      if(m.r==='D')inner='<span class="nm">'+esc(m.a)+'</span>·<wbr><span class="nm">'+esc(m.b)+'</span> <span class="dw nm">무</span>';
-      else if(m.r)inner='<span class="wn nm">'+esc(w)+' 승</span> <span class="nm ls">'+esc(w===m.a?m.b:m.a)+'</span>';
-      else inner='<span class="nm">'+esc(m.a)+'</span>·<wbr><span class="nm">'+esc(m.b)+'</span>';
+      var A=esc(tName(m.a)),B=esc(tName(m.b));
+      if(m.r==='D')inner='<span class="nm">'+A+'</span>·<wbr><span class="nm">'+B+'</span> <span class="dw nm">무</span>';
+      else if(m.r)inner='<span class="wn nm">'+(w===m.a?A:B)+' 승</span> <span class="nm ls">'+(w===m.a?B:A)+'</span>';
+      else inner='<span class="nm">'+A+'</span>·<wbr><span class="nm">'+B+'</span>';
       h+='<button class="chip K" data-wm="'+esc(m.id)+'"><span class="t">'+m.time+'</span>'+inner+'</button>';
     });
     h+='</div>';
@@ -287,13 +290,13 @@ function listWHtml(map){
       groups[ds].map(function(m){
         var w=mWinner(m);
         function nm(k){return '<span class="'+(m.r&&m.r!=='D'?(k===w?'wn':'ls'):'')+'">'+esc(tName(k,map))+'</span>';}
-        var pill=m.r==='D'?'<span class="pill draw">무승부</span>':m.r?'<span class="pill done">'+esc(w)+' 승</span>':'<span class="pill go">결과 입력</span>';
+        var pill=m.r==='D'?'<span class="pill draw">무승부</span>':m.r?'<span class="pill done">'+esc(tName(w,map))+' 승</span>':'<span class="pill go">결과 입력</span>';
         return '<button class="row w3" data-wm="'+esc(m.id)+'"><span class="tm">'+m.time+'</span><span class="vs">'+nm(m.a)+'<span class="x">vs</span>'+nm(m.b)+'</span>'+pill+'</button>';
       }).join('')+'</div></div>';
   }).join('');
   return '<section><button class="fold" data-wfold="1" aria-expanded="'+open+'"><h2>경기 일정·결과</h2><span class="sub">'+done+' / '+ms.length+'경기 종료</span><span class="chev" aria-hidden="true">'+(open?'접기 ▲':'펼치기 ▼')+'</span></button><div class="list"'+(open?'':' hidden')+'>'+body+'</div></section>';
 }
-function teamOptsW(order,map,sel){return order.map(function(k){return '<option value="'+k+'"'+(k===sel?' selected':'')+'>'+esc(k+' ('+tMembers(k,map)+')')+'</option>';}).join('');}
+function teamOptsW(order,map,sel){return order.map(function(k){return '<option value="'+k+'"'+(k===sel?' selected':'')+'>'+esc(teamTitle(map[k].p)+' ('+tMembers(k,map)+')')+'</option>';}).join('');}
 function addWHtml(order,map){
   if(order.length<2)return '';
   if(!WADD.date)WADD.date=todayStr();
@@ -323,7 +326,7 @@ function sheetW(id){
     '<div class="meta">'+(d.getMonth()+1)+'월 '+d.getDate()+'일 ('+wd(m.date)+') '+m.time+'</div>'+
     '<div class="big">'+esc(tName(m.a,map))+'<span class="x">vs</span>'+esc(tName(m.b,map))+'</div>'+
     '<div class="members"><div>'+esc(tMembers(m.a,map))+'</div><div style="text-align:right">'+esc(tMembers(m.b,map))+'</div></div>'+
-    '<div class="choice"><button data-wr="A" class="'+(m.r==='A'?'on':'')+'">'+esc(m.a)+'<small>승</small></button><button data-wr="D" class="mid '+(m.r==='D'?'on':'')+'">무<small>무승부</small></button><button data-wr="B" class="'+(m.r==='B'?'on':'')+'">'+esc(m.b)+'<small>승</small></button></div>'+
+    '<div class="choice"><button data-wr="A" class="'+(m.r==='A'?'on':'')+'">'+esc(tName(m.a,map))+'<small>승</small></button><button data-wr="D" class="mid '+(m.r==='D'?'on':'')+'">무<small>무승부</small></button><button data-wr="B" class="'+(m.r==='B'?'on':'')+'">'+esc(tName(m.b,map))+'<small>승</small></button></div>'+
     (getPin()?'':'<label class="pinl">입력 PIN<input id="wm-spin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="숫자 4자리"></label>')+
     '<div class="btns"><button class="btn ghost" id="wm-close" style="flex:1">닫기</button>'+(m.r?'<button class="btn danger" data-wr="">결과 지우기</button>':'')+'<button class="btn danger" id="wm-del">경기 삭제</button></div></div></div>';
   document.body.insertAdjacentHTML('beforeend',h);
@@ -348,7 +351,7 @@ document.addEventListener('click',function(e){
   if(t.id==='wm-scrim'||t.id==='wm-close'){closeW();return;}
   var rb=t.closest('[data-wr]');
   if(rb&&LM.open){var pin=pinFrom('wm-spin');if(!pin)return;var v=rb.dataset.wr||null,m=(E.matches||[]).filter(function(x){return x.id===LM.open;})[0];
-    sendW({op:'m_result',id:LM.open,r:v,pin:pin},v===null?'결과를 지웠어요':v==='D'?'무승부로 저장했어요':(v==='A'?m.a:m.b)+' 승으로 저장했어요');return;}
+    sendW({op:'m_result',id:LM.open,r:v,pin:pin},v===null?'결과를 지웠어요':v==='D'?'무승부로 저장했어요':tName(v==='A'?m.a:m.b)+' 승으로 저장했어요');return;}
   if(t.id==='wm-del'&&LM.open){var pin2=pinFrom('wm-spin');if(!pin2)return;if(!LM.armDel){LM.armDel=true;t.textContent='한 번 더 누르면 삭제';return;}sendW({op:'m_delete',id:LM.open,pin:pin2},'경기를 삭제했어요');}
 });
 document.addEventListener('change',function(e){if(e.target.closest&&e.target.closest('#wmf'))readWAdd();});
