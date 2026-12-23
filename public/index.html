@@ -40,6 +40,9 @@ h2{font-size:21px}
 .mode.ro{background:var(--surface);color:var(--muted);border:1px solid var(--line)}
 section{display:flex;flex-direction:column;gap:12px}
 .sec-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.secfold{margin-left:auto;order:9;background:none;border:none;padding:4px 0;font:inherit;font-size:13px;font-weight:700;color:var(--turf);cursor:pointer;white-space:nowrap}
+section.folded > :not(.sec-h){display:none!important}
+section.folded > .sec-h > :not(h2):not(.secfold){display:none!important}
 .legend{display:flex;gap:12px;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:5px;letter-spacing:.04em}
@@ -250,5 +253,31 @@ body{margin:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-a
 <noscript>이 페이지는 자바스크립트가 켜져 있어야 보입니다.</noscript>
 <script src="/winter.js?v=1798043819"></script>
 <script src="/app.js?v=1798043581"></script>
+<script>
+/* 항목 접기: 제목(.sec-h)이 있는 모든 항목에 접기/펼치기 버튼을 붙인다. 화면이 다시 그려져도(20초 새로고침) 붙이고,
+   접은 상태는 이 기기에 화면(#winter 등)+제목별로 기억한다. 원래 접기 버튼이 있는 일정 목록은 건드리지 않는다. */
+(function(){
+  function key(sec){var h=sec.querySelector(':scope > .sec-h h2');return h?'dpga-sec:'+(location.hash||'#')+':'+h.textContent.trim():null;}
+  function get(k){try{return localStorage.getItem(k)==='1';}catch(_){return false;}}
+  function put(k,v){try{if(v)localStorage.setItem(k,'1');else localStorage.removeItem(k);}catch(_){}}
+  function paint(sec,btn,folded){sec.classList.toggle('folded',folded);btn.textContent=folded?'펼치기 ▼':'접기 ▲';btn.setAttribute('aria-expanded',String(!folded));}
+  function enhance(){
+    document.querySelectorAll('#app section').forEach(function(sec){
+      var head=sec.querySelector(':scope > .sec-h');if(!head)return;
+      var k=key(sec);if(!k)return;
+      var btn=head.querySelector(':scope > .secfold');
+      if(!btn){btn=document.createElement('button');btn.type='button';btn.className='secfold';head.appendChild(btn);}
+      paint(sec,btn,get(k));
+    });
+  }
+  document.addEventListener('click',function(e){
+    var b=e.target.closest&&e.target.closest('.secfold');if(!b)return;
+    var sec=b.closest('section'),k=key(sec),f=!sec.classList.contains('folded');put(k,f);paint(sec,b,f);
+  });
+  var app=document.getElementById('app'),busy=false;
+  new MutationObserver(function(){if(busy)return;busy=true;requestAnimationFrame(function(){enhance();busy=false;});}).observe(app,{childList:true,subtree:true});
+  enhance();
+})();
+</script>
 </body>
 </html>
