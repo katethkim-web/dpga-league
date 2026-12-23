@@ -19,13 +19,21 @@ function toast(msg){var t=document.querySelector('.toast');if(t)t.remove();t=doc
    홀수면 그 성별에서 가장 늦게 접수한 사람은 짝이 없어 대기. */
 function teamHandi(p){return Math.round((Number(p[0].handi)+Number(p[1].handi))*10)/10;} /* 팀 핸디 = 두 사람 핸디의 합 */
 function fmtTeam(h){return (h>0?"+":h<0?"-":"")+Math.abs(h).toFixed(1);} /* sum of one-decimal handicaps: one decimal, e.g. -2.1 */
+/* 이번 대회(2027 겨울)에서만 미리 정해 둔 팀. 두 사람이 모두 같은 성별로 접수했을 때만 묶고, 나머지는 아래 규칙으로 짝을 짓는다 */
+var FIXED_PAIRS=[['손동진','염준호']];
 function teams(){
   var out={M:{teams:[],wait:null},F:{teams:[],wait:null}};
   ['M','F'].forEach(function(g){
     var ps=E.entries.filter(function(e){return e.gender===g;}); // already in 접수 순서
+    var fixed=[];
+    FIXED_PAIRS.forEach(function(fp){
+      var a=ps.filter(function(e){return e.name===fp[0];})[0],b=ps.filter(function(e){return e.name===fp[1];})[0];
+      if(a&&b){fixed.push(Number(a.handi)<=Number(b.handi)?[a,b]:[b,a]);ps=ps.filter(function(e){return e!==a&&e!==b;});}
+    });
     if(ps.length%2){out[g].wait=ps[ps.length-1];ps=ps.slice(0,-1);}
     ps=ps.slice().sort(function(a,b){return Number(a.handi)-Number(b.handi);});
     for(var i=0;i<ps.length/2;i++)out[g].teams.push([ps[i],ps[ps.length-1-i]]);
+    fixed.forEach(function(p){p.fixed=true;out[g].teams.push(p);});
   });
   return out;
 }
@@ -62,7 +70,7 @@ function listHtml(){
     var t=tm[g];
     if(!t.teams.length&&!t.wait)return '';
     return '<div class="tgroup"><h3>'+gName(g)+'자 팀</h3>'+t.teams.map(function(p,i){
-      return '<div class="tm2"><span class="tno">'+gName(g)+(i+1)+'</span><span>'+esc(p[0].name)+' <small>'+fmtHandi(p[0].handi)+'</small></span><span class="x">+</span><span>'+esc(p[1].name)+' <small>'+fmtHandi(p[1].handi)+'</small></span><span class="th">팀 핸디 <b>'+fmtTeam(teamHandi(p))+'</b></span></div>';
+      return '<div class="tm2"><span class="tno">'+gName(g)+(i+1)+(p.fixed?' <em class="fx">고정</em>':'')+'</span><span>'+esc(p[0].name)+' <small>'+fmtHandi(p[0].handi)+'</small></span><span class="x">+</span><span>'+esc(p[1].name)+' <small>'+fmtHandi(p[1].handi)+'</small></span><span class="th">팀 핸디 <b>'+fmtTeam(teamHandi(p))+'</b></span></div>';
     }).join('')+(t.wait?'<p class="bnote">짝 대기: '+esc(t.wait.name)+' ('+fmtHandi(t.wait.handi)+')</p>':'')+'</div>';
   }
   return countsLine()+table+
@@ -186,7 +194,7 @@ function downloadXlsx(){
     ws1['!cols']=[{wch:6},{wch:12},{wch:6},{wch:8},{wch:18}];
     var tm=teams(),trows=[['팀','선수1','핸디1','선수2','핸디2','팀 핸디']];
     ['M','F'].forEach(function(g){
-      tm[g].teams.forEach(function(p,i){trows.push([gName(g)+(i+1),p[0].name,Number(p[0].handi),p[1].name,Number(p[1].handi),teamHandi(p)]);});
+      tm[g].teams.forEach(function(p,i){trows.push([gName(g)+(i+1)+(p.fixed?' (고정)':''),p[0].name,Number(p[0].handi),p[1].name,Number(p[1].handi),teamHandi(p)]);});
       if(tm[g].wait)trows.push([gName(g)+' 짝 대기',tm[g].wait.name,Number(tm[g].wait.handi),'','','']);
     });
     var ws2=X.utils.aoa_to_sheet(trows);
