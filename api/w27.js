@@ -26,8 +26,8 @@ function samePin(a, b) {
 }
 const list = () => sb('w27_entries?select=id,name,gender,handi,created_at&order=created_at.asc');
 const matches = async () => (await sb('w27_matches?select=id,a,b,date,time,r&order=date.asc,time.asc')).map((m) => ({ ...m, date: String(m.date).slice(0, 10) }));
-const TEAM = /^(남|여)[0-9]{1,2}$/;
-const all = async () => ({ entries: await list(), matches: await matches() });
+const TEAM = /^T([1-9]|1[0-9])$/; // 확정 팀 번호 T1~T11 (public/winter.js TEAMS27)
+const all = async () => ({ matches: await matches() }); // 접수 명단은 더 이상 내주지 않음
 
 // Same PIN and lockout as the rest of the site. Returns null when the PIN is good, otherwise [status, message].
 async function checkPin(req, pin) {
@@ -52,7 +52,9 @@ module.exports = async (req, res) => {
     if (req.method !== 'POST') return res.status(405).json({ error: 'GET·POST만 됩니다' });
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
 
-    if (body.op === 'join') {
+    // 참가자 확정(2026-12-24)으로 접수 마감
+    if (body.op === 'join') return res.status(403).json({ error: '접수가 마감됐어요' });
+    if (body.op === 'join_closed') {
       const name = String(body.name || '').replace(/\s+/g, ' ').trim();
       const gender = body.gender;
       const handi = Number(body.handi);
