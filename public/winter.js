@@ -51,13 +51,6 @@ function homeHtml(){
     '</div></div>';
 }
 
-/* 참가 팀 표: 순위 · 팀 이름 · 1티어 · 2티어 · 합계 · 보정치 */
-function teamsHtml(){
-  return '<section><div class="sec-h"><h2>참가 팀</h2><span class="sub">'+TEAMS27.length+'팀</span></div><div class="tblwrap"><table class="etbl t27"><thead><tr><th>#</th><th>팀</th><th>1티어</th><th>2티어</th><th>합계</th><th>보정치</th></tr></thead><tbody>'+
-    TM.order.map(function(k){var t=TM.map[k];return '<tr><td class="no">'+t.rank+'</td><td class="nm">'+esc(t.title)+'</td><td>'+esc(t.p1)+' <small>'+fmtHandi(t.h1)+'</small></td><td>'+esc(t.p2)+' <small>'+fmtHandi(t.h2)+'</small></td><td class="hd">'+fmtInt(t.sum)+'</td><td class="adj">'+tAdj(k)+'</td></tr>';}).join('')+
-    '</tbody></table></div></section>';
-}
-
 /* ---- 리그: 순위표 · 경기 달력 · 경기 일정·결과 · 경기 추가 ---- */
 var LM={month:null,open:null,armDel:false};
 var WADD={date:'',a:'',b:'',time:'20:00'};
@@ -139,7 +132,7 @@ function addWHtml(){
     (getPin()?'':'<label class="full pinl">입력 PIN<input id="wm-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="숫자 4자리"></label>')+
     '<button class="btn main full" type="submit">경기 추가</button></form></section>';
 }
-function leagueHtml(){return standingsHtml()+calHtml()+listWHtml()+teamsHtml()+addWHtml();}
+function leagueHtml(){return standingsHtml()+calHtml()+listWHtml()+addWHtml();}
 function winterHtml(){
   return '<div class="wrap"><a class="back" href="#">‹ 대회 선택</a>'+
     '<div class="head"><div><h1>D-PGA 2027 겨울 스크린대회</h1><p class="sub">2:2 포썸 스트로크 · 승 3점, 무 1점, 패 0점</p></div></div>'+
